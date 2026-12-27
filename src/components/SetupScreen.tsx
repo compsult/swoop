@@ -161,9 +161,9 @@ export function SetupScreen({
   const playersNeededToAdd = Math.max(0, 2 - roster.length);
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-lg flex-col">
+    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col min-[600px]:max-w-2xl md:max-w-3xl lg:max-w-4xl">
       {/* Sticky Header */}
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-stone-200/80 bg-white/90 px-4 py-3.5 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/90">
+      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-stone-200/80 bg-white/90 px-4 py-2.5 backdrop-blur-md sm:px-5 sm:py-3 dark:border-slate-800/80 dark:bg-slate-950/90">
         <div className="flex items-center gap-2.5">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-teal-600 to-emerald-600 text-white shadow-sm">
             <Sparkles className="h-5 w-5" />
@@ -202,7 +202,7 @@ export function SetupScreen({
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 space-y-5 px-4 pt-4 pb-32">
+      <main className="flex-1 space-y-3.5 px-4 pt-3 pb-24 sm:space-y-4 sm:px-5 sm:pt-4">
         {/* Resume Active Game Card */}
         {activeGame && (
           <button
@@ -406,7 +406,7 @@ export function SetupScreen({
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 min-[600px]:grid-cols-2 md:grid-cols-3">
               {sortedRoster.map((player) => {
                 const seatIndex = selectedPlayerIds.indexOf(player.id);
                 const isSelected = seatIndex !== -1;
@@ -434,7 +434,7 @@ export function SetupScreen({
                     <button
                       type="button"
                       onClick={() => onToggleSelect(player.id)}
-                      className="flex min-w-0 flex-1 items-center gap-3 py-3 pr-1 pl-3 text-left"
+                      className="flex min-w-0 flex-1 items-center gap-2.5 py-2.5 pr-1 pl-2.5 text-left"
                     >
                       <div className="relative">
                         <PlayerAvatar name={player.name} color={player.color} size="sm" />
@@ -477,8 +477,8 @@ export function SetupScreen({
         </section>
 
         {/* Game Target Score */}
-        <section className="rounded-2xl border border-violet-200/80 bg-violet-50/50 p-4 shadow-2xs dark:border-violet-900/60 dark:bg-violet-950/25">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-1">
+        <section className="rounded-2xl border border-violet-200/80 bg-violet-50/50 p-3.5 shadow-2xs sm:p-4 dark:border-violet-900/60 dark:bg-violet-950/25">
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-1">
             <h2 className="text-sm font-bold uppercase tracking-wider text-violet-800 dark:text-violet-300">
               Target Score
             </h2>
@@ -487,7 +487,7 @@ export function SetupScreen({
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 min-[600px]:grid-cols-4">
             {PRESET_GOALS.map((preset) => {
               const active = !showCustomGoal && targetScore === preset.value;
               return (
@@ -498,7 +498,7 @@ export function SetupScreen({
                     setShowCustomGoal(false);
                     onChangeTargetScore(preset.value);
                   }}
-                  className={`rounded-xl border py-2.5 text-base font-semibold transition ${
+                  className={`rounded-xl border py-2 text-base font-semibold transition ${
                     active
                       ? 'border-violet-600 bg-violet-600 text-white shadow-xs dark:border-violet-500 dark:bg-violet-600'
                       : 'border-violet-200/80 bg-white text-slate-700 hover:bg-violet-50 dark:border-violet-900/60 dark:bg-slate-900/80 dark:text-slate-200 dark:hover:bg-violet-950/50'
@@ -515,7 +515,7 @@ export function SetupScreen({
                 const parsed = parseInt(customGoalInput, 10);
                 if (parsed > 0) onChangeTargetScore(parsed);
               }}
-              className={`rounded-xl border py-2.5 text-base font-semibold transition ${
+              className={`rounded-xl border py-2 text-base font-semibold transition ${
                 isCustomActive
                   ? 'border-violet-600 bg-violet-600 text-white shadow-xs dark:border-violet-500 dark:bg-violet-600'
                   : 'border-violet-200/80 bg-white text-slate-700 hover:bg-violet-50 dark:border-violet-900/60 dark:bg-slate-900/80 dark:text-slate-200 dark:hover:bg-violet-950/50'
@@ -561,13 +561,13 @@ export function SetupScreen({
       </main>
 
       {/* Sticky Bottom CTA */}
-      <div className="pb-safe fixed right-0 bottom-0 left-0 z-20 border-t border-stone-200/90 bg-stone-50/95 px-4 pt-3 backdrop-blur-md dark:border-slate-800/90 dark:bg-slate-950/95">
-        <div className="mx-auto max-w-lg">
+      <div className="pb-safe fixed right-0 bottom-0 left-0 z-20 border-t border-stone-200/90 bg-stone-50/95 px-4 pt-2.5 backdrop-blur-md sm:px-5 dark:border-slate-800/90 dark:bg-slate-950/95">
+        <div className="mx-auto max-w-lg min-[600px]:max-w-2xl md:max-w-3xl lg:max-w-4xl">
           {needsMorePlayersInRoster ? (
             <button
               type="button"
               onClick={focusAddPlayerInput}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-indigo-300 bg-indigo-50 py-3.5 text-lg font-bold text-indigo-700 shadow-2xs transition hover:bg-indigo-100 active:scale-[0.99] dark:border-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-200 dark:hover:bg-indigo-950"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-indigo-300 bg-indigo-50 py-3 text-base font-bold text-indigo-700 shadow-2xs transition hover:bg-indigo-100 active:scale-[0.99] sm:text-lg dark:border-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-200 dark:hover:bg-indigo-950"
             >
               <UserPlus className="h-5 w-5" />
               {roster.length === 0
@@ -579,7 +579,7 @@ export function SetupScreen({
               type="button"
               disabled={selectedPlayers.length < 2}
               onClick={onStartGame}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3.5 text-lg font-bold text-white shadow-md transition hover:bg-emerald-700 active:scale-[0.99] disabled:bg-stone-300 disabled:text-stone-500 disabled:shadow-none dark:bg-emerald-600 dark:hover:bg-emerald-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3 text-base font-bold text-white shadow-md transition hover:bg-emerald-700 active:scale-[0.99] disabled:bg-stone-300 disabled:text-stone-500 disabled:shadow-none sm:text-lg dark:bg-emerald-600 dark:hover:bg-emerald-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
             >
               {selectedPlayers.length < 2
                 ? `Select ${2 - selectedPlayers.length} more ${2 - selectedPlayers.length === 1 ? 'player' : 'players'} to start`
@@ -604,7 +604,7 @@ export function SetupScreen({
           onClick={() => setEditingPlayerId(null)}
         >
           <div
-            className="animate-sheet-up w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800"
+            className="animate-sheet-up max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">

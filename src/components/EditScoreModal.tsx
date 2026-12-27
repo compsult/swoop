@@ -53,7 +53,7 @@ export function EditScoreModal({
       onClick={onClose}
     >
       <div
-        className="animate-sheet-up w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800"
+        className="animate-sheet-up max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl ring-1 ring-slate-200 sm:p-5 dark:bg-slate-900 dark:ring-slate-800"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">

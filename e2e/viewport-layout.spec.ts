@@ -1,0 +1,312 @@
+import { expect, test, type Page } from '@playwright/test';
+
+interface ViewportCase {
+  name: string;
+  width: number;
+  height: number;
+  expectedClass: 'phone' | 'tablet-portrait' | 'tablet-landscape' | 'desktop';
+  expectedOrientation: 'portrait' | 'landscape';
+  expectedFontPx: number;
+  expectMultiColStandings: boolean;
+  expectSetupFitsInViewport: boolean;
+  expectScoreboardFitsInViewport: boolean;
+}
+
+const VIEWPORTS: ViewportCase[] = [
+  {
+    name: 'Compact Phone Portrait (375x667)',
+    width: 375,
+    height: 667,
+    expectedClass: 'phone',
+    expectedOrientation: 'portrait',
+    expectedFontPx: 14,
+    expectMultiColStandings: false,
+    expectSetupFitsInViewport: false,
+    expectScoreboardFitsInViewport: false,
+  },
+  {
+    name: 'Phone Portrait (390x844)',
+    width: 390,
+    height: 844,
+    expectedClass: 'phone',
+    expectedOrientation: 'portrait',
+    expectedFontPx: 15,
+    expectMultiColStandings: false,
+    expectSetupFitsInViewport: false,
+    expectScoreboardFitsInViewport: false,
+  },
+  {
+    name: 'Compact Tablet Portrait (600x960)',
+    width: 600,
+    height: 960,
+    expectedClass: 'tablet-portrait',
+    expectedOrientation: 'portrait',
+    expectedFontPx: 14,
+    expectMultiColStandings: true,
+    expectSetupFitsInViewport: true,
+    expectScoreboardFitsInViewport: true,
+  },
+  {
+    name: 'iPad Portrait (768x1024)',
+    width: 768,
+    height: 1024,
+    expectedClass: 'tablet-portrait',
+    expectedOrientation: 'portrait',
+    expectedFontPx: 14.5,
+    expectMultiColStandings: true,
+    expectSetupFitsInViewport: true,
+    expectScoreboardFitsInViewport: true,
+  },
+  {
+    name: 'iPad Air Portrait (820x1180)',
+    width: 820,
+    height: 1180,
+    expectedClass: 'tablet-portrait',
+    expectedOrientation: 'portrait',
+    expectedFontPx: 15,
+    expectMultiColStandings: true,
+    expectSetupFitsInViewport: true,
+    expectScoreboardFitsInViewport: true,
+  },
+  {
+    name: 'iPad Landscape (1024x768)',
+    width: 1024,
+    height: 768,
+    expectedClass: 'tablet-landscape',
+    expectedOrientation: 'landscape',
+    expectedFontPx: 14,
+    expectMultiColStandings: false, // side-by-side layout uses 1 col of standings + table beside it
+    expectSetupFitsInViewport: true,
+    expectScoreboardFitsInViewport: true,
+  },
+  {
+    name: 'Desktop (1440x900)',
+    width: 1440,
+    height: 900,
+    expectedClass: 'desktop',
+    expectedOrientation: 'landscape',
+    expectedFontPx: 16,
+    expectMultiColStandings: true,
+    expectSetupFitsInViewport: true,
+    expectScoreboardFitsInViewport: true,
+  },
+];
+
+const SEEDED_STATE = {
+  version: 1,
+  roster: [
+    { id: 'p1', name: 'Alex', color: '#0d9488', gamesPlayed: 3, lastPlayedAt: 400 },
+    { id: 'p2', name: 'Sam', color: '#2563eb', gamesPlayed: 3, lastPlayedAt: 390 },
+    { id: 'p3', name: 'Jordan', color: '#d97706', gamesPlayed: 2, lastPlayedAt: 380 },
+    { id: 'p4', name: 'Casey', color: '#e11d48', gamesPlayed: 2, lastPlayedAt: 370 },
+  ],
+  selectedPlayerIds: ['p1', 'p2', 'p3', 'p4'],
+  preferredTargetScore: 300,
+  activeGame: null,
+  history: [],
+  theme: 'light',
+  hasSeenWelcome: true,
+};
+
+const SEEDED_GAME_STATE = {
+  ...SEEDED_STATE,
+  activeGame: {
+    id: 'game-1',
+    targetScore: 300,
+    startedAt: 1000,
+    continuedPastTarget: false,
+    finished: false,
+    players: [
+      { id: 'p1', name: 'Alex', color: '#0d9488', seatIndex: 0, startingScore: 0 },
+      { id: 'p2', name: 'Sam', color: '#2563eb', seatIndex: 1, startingScore: 0 },
+      { id: 'p3', name: 'Jordan', color: '#d97706', seatIndex: 2, startingScore: 0 },
+      { id: 'p4', name: 'Casey', color: '#e11d48', seatIndex: 3, startingScore: 0 },
+    ],
+    rounds: [
+      {
+        id: 'r1',
+        roundNumber: 1,
+        scores: { p1: 0, p2: 35, p3: 65, p4: 20 },
+        wentOutIds: ['p1'],
+        createdAt: 1001,
+      },
+      {
+        id: 'r2',
+        roundNumber: 2,
+        scores: { p1: 45, p2: 0, p3: 50, p4: 15 },
+        wentOutIds: ['p2'],
+        createdAt: 1002,
+      },
+      {
+        id: 'r3',
+        roundNumber: 3,
+        scores: { p1: 20, p2: 55, p3: 0, p4: 80 },
+        wentOutIds: ['p3'],
+        createdAt: 1003,
+      },
+    ],
+  },
+};
+
+async function seedStorage(page: Page, state: Record<string, unknown> | null) {
+  await page.addInitScript((payload) => {
+    window.localStorage.clear();
+    if (payload) {
+      window.localStorage.setItem('swoop_scorekeeper_v1', JSON.stringify(payload));
+    }
+  }, state);
+}
+
+async function assertNoHorizontalOverflow(page: Page, viewportWidth: number) {
+  const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(scrollWidth).toBeLessThanOrEqual(viewportWidth);
+}
+
+for (const vp of VIEWPORTS) {
+  test.describe(`Viewport: ${vp.name}`, () => {
+    test('detects viewport class, applies adaptive root scale, and fits Welcome modal', async ({ page }) => {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await seedStorage(page, null);
+      await page.goto('/');
+
+      const meta = await page.evaluate(() => ({
+        viewportClass: document.documentElement.dataset.viewportClass,
+        orientation: document.documentElement.dataset.orientation,
+        fontSize: parseFloat(getComputedStyle(document.documentElement).fontSize),
+      }));
+
+      expect(meta.viewportClass).toBe(vp.expectedClass);
+      expect(meta.orientation).toBe(vp.expectedOrientation);
+      expect(meta.fontSize).toBeCloseTo(vp.expectedFontPx, 1);
+
+      // Welcome modal should fit strictly within viewport bounds (after entrance animation)
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
+      await expect
+        .poll(async () => {
+          const box = await dialog.locator('> div').boundingBox();
+          return box
+            ? box.x >= 0 &&
+                box.y >= 0 &&
+                box.x + box.width <= vp.width + 1 &&
+                box.y + box.height <= vp.height + 1
+            : false;
+        })
+        .toBe(true);
+
+      await assertNoHorizontalOverflow(page, vp.width);
+    });
+
+    test('Setup screen fits cleanly with no horizontal overflow', async ({ page }) => {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await seedStorage(page, SEEDED_STATE);
+      await page.goto('/');
+
+      await expect(page.getByText('Saved Roster (4)')).toBeVisible();
+      await expect(page.getByRole('button', { name: /Start Game \(4 Players\)/ })).toBeVisible();
+
+      await assertNoHorizontalOverflow(page, vp.width);
+
+      if (vp.expectSetupFitsInViewport) {
+        const scrollHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+        expect(scrollHeight).toBeLessThanOrEqual(vp.height + 2);
+      }
+    });
+
+    test('Scoreboard and Round Entry sheet fit cleanly', async ({ page }) => {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await seedStorage(page, SEEDED_GAME_STATE);
+      await page.goto('/');
+
+      await expect(page.getByText('After Round 3')).toBeVisible();
+      await expect(page.getByRole('button', { name: /Score Round 4/ })).toBeVisible();
+
+      await assertNoHorizontalOverflow(page, vp.width);
+
+      // Verify standings grid columns match expected tablet/desktop vs phone layout
+      const standingsCards = page.locator('section[aria-label="Running Tally"] > div > div');
+      expect(await standingsCards.count()).toBe(4);
+      const box0 = await standingsCards.nth(0).boundingBox();
+      const box1 = await standingsCards.nth(1).boundingBox();
+      expect(box0).not.toBeNull();
+      expect(box1).not.toBeNull();
+
+      if (vp.expectMultiColStandings) {
+        expect(Math.abs(box0!.y - box1!.y)).toBeLessThanOrEqual(2);
+      } else {
+        expect(box1!.y).toBeGreaterThan(box0!.y + 10);
+      }
+
+      if (vp.expectScoreboardFitsInViewport) {
+        const scrollHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+        expect(scrollHeight).toBeLessThanOrEqual(vp.height + 2);
+      }
+
+      // Open Round Entry sheet and verify it fits cleanly inside the viewport once settled
+      await page.getByRole('button', { name: /Score Round 4/ }).click();
+      await expect(page.getByRole('heading', { name: 'Score Round 4' })).toBeVisible();
+
+      await expect
+        .poll(async () => {
+          const box = await page.locator('.animate-sheet-up').boundingBox();
+          return box
+            ? box.y >= 0 &&
+                box.y + box.height <= vp.height + 1 &&
+                box.x + box.width <= vp.width + 1
+            : false;
+        })
+        .toBe(true);
+
+      const saveBtn = page.getByRole('button', { name: /Enter 4 more scores/ });
+      const saveBox = await saveBtn.boundingBox();
+      expect(saveBox).not.toBeNull();
+      expect(saveBox!.y + saveBox!.height).toBeLessThanOrEqual(vp.height + 1);
+
+      // Open a Quickpick score grid and verify the popup clamps inside the viewport
+      await page.locator('.swoop-qp .time-selector-trigger').first().click();
+      const popup = page.locator('.swoop-qp.time-grid-popup').first();
+      await expect(popup).toBeVisible();
+      const popupBox = await popup.boundingBox();
+      expect(popupBox).not.toBeNull();
+      expect(popupBox!.x).toBeGreaterThanOrEqual(0);
+      expect(popupBox!.y).toBeGreaterThanOrEqual(0);
+      expect(popupBox!.x + popupBox!.width).toBeLessThanOrEqual(vp.width + 1);
+      expect(popupBox!.y + popupBox!.height).toBeLessThanOrEqual(vp.height + 1);
+      // Select a score to close popup cleanly
+      await popup.locator('.time-slot').first().click();
+
+      // Switch to Swoop Cards mode and verify bottom dock + Save button still fit
+      await page.getByRole('button', { name: 'Swoop Cards' }).click();
+      const cardsSaveBox = await page.getByRole('button', { name: /Enter 3 more scores/ }).boundingBox();
+      expect(cardsSaveBox).not.toBeNull();
+      expect(cardsSaveBox!.y + cardsSaveBox!.height).toBeLessThanOrEqual(vp.height + 1);
+
+      await assertNoHorizontalOverflow(page, vp.width);
+    });
+  });
+}
+
+test('dynamically adapts root scale and layout on orientation / resize change', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await seedStorage(page, SEEDED_GAME_STATE);
+  await page.goto('/');
+
+  const portraitMeta = await page.evaluate(() => ({
+    cls: document.documentElement.dataset.viewportClass,
+    orient: document.documentElement.dataset.orientation,
+    fontSize: parseFloat(getComputedStyle(document.documentElement).fontSize),
+  }));
+  expect(portraitMeta).toEqual({ cls: 'tablet-portrait', orient: 'portrait', fontSize: 14.5 });
+
+  // Rotate to landscape
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect
+    .poll(async () =>
+      page.evaluate(() => ({
+        cls: document.documentElement.dataset.viewportClass,
+        orient: document.documentElement.dataset.orientation,
+        fontSize: parseFloat(getComputedStyle(document.documentElement).fontSize),
+      }))
+    )
+    .toEqual({ cls: 'tablet-landscape', orient: 'landscape', fontSize: 14 });
+});

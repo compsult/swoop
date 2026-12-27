@@ -4,14 +4,49 @@
 
 @layer base {
   html {
-    font-size: 112.5%; /* 18px baseline for easier reading while respecting browser font settings */
+    /* Responsive zero-flash defaults; refined dynamically by useViewportProfile() */
+    font-size: 93.75%; /* 15px default on standard phones */
     font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
       Roboto, sans-serif;
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* Compact phones & short screens */
+  @media (max-width: 375px), (max-height: 680px) {
+    html {
+      font-size: 87.5%; /* 14px */
+    }
+  }
+
+  /* Portrait tablets (600px–1080px) */
+  @media (min-width: 600px) and (max-width: 1080px) and (orientation: portrait) {
+    html {
+      font-size: 90.625%; /* 14.5px */
+    }
+  }
+
+  @media (min-width: 600px) and (max-width: 739px) and (orientation: portrait) {
+    html {
+      font-size: 87.5%; /* 14px on compact 7"-8" portrait tablets */
+    }
+  }
+
+  @media (min-width: 740px) and (max-width: 1080px) and (min-height: 1121px) and (orientation: portrait) {
+    html {
+      font-size: 93.75%; /* 15px on taller portrait tablets */
+    }
+  }
+
+  /* Desktop */
+  @media (min-width: 1281px) and (min-height: 761px) {
+    html {
+      font-size: 100%; /* 16px */
+    }
+  }
+
   body {
     overscroll-behavior-y: none;
+    overflow-x: clip;
   }
 }
 
@@ -20,7 +55,7 @@
 }
 
 .pb-safe {
-  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
 
 @keyframes sheet-up {

@@ -9,11 +9,13 @@ import {
   pickNextColor,
 } from './lib/scoring';
 import { loadAppState, saveAppState } from './lib/storage';
+import { useViewportProfile } from './lib/viewport';
 import type { ActiveGame, AppState, GamePlayer, RosterPlayer } from './types';
 
 type Screen = 'setup' | 'game';
 
 export default function App() {
+  useViewportProfile();
   const [state, setState] = useState<AppState>(() => loadAppState());
   const [screen, setScreen] = useState<Screen>(() => (state.activeGame ? 'game' : 'setup'));
   const [showWelcome, setShowWelcome] = useState(

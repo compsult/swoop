@@ -10,7 +10,7 @@
   border-radius: 11px;
   padding: 2px 8px 2px 10px;
   align-items: center;
-  min-height: 44px;
+  min-height: 2.5rem;
   gap: 4px;
 }
 
@@ -29,17 +29,17 @@
 .swoop-qp .time-selector-input {
   border-bottom: none;
   padding: 2px 0;
-  font-size: 18px;
+  font-size: 1.0625rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: #0f172a;
-  min-height: 34px;
+  min-height: 2rem;
 }
 
 .swoop-qp .time-selector-input::placeholder {
   color: #94a3b8;
   font-weight: 500;
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 
 .swoop-qp .clear-btn {
@@ -136,11 +136,11 @@
 .swoop-qp.time-grid-popup .time-slot,
 .swoop-qp .time-grid-popup .time-slot {
   font-variant-numeric: tabular-nums;
-  font-size: 16px;
+  font-size: 0.9375rem;
   font-weight: 600;
   line-height: 1;
   padding: 6px 2px;
-  min-height: 38px;
+  min-height: 2.25rem;
   min-width: 0;
   margin: 0;
   border-radius: 8px;
@@ -201,26 +201,26 @@
 @media (max-width: 480px) {
   .swoop-qp .time-selector-trigger {
     padding: 2px 8px 2px 10px;
-    min-height: 44px;
+    min-height: 2.5rem;
   }
 
   .swoop-qp .time-selector-input {
     padding: 2px 0;
-    min-height: 34px;
-    font-size: 18px;
+    min-height: 2rem;
+    font-size: 1rem;
   }
 
   .swoop-qp.time-grid-popup .time-slot,
   .swoop-qp .time-grid-popup .time-slot {
-    font-size: 17px;
+    font-size: 1rem;
     padding: 6px 2px;
-    min-height: 42px;
+    min-height: 2.5rem;
     min-width: 0;
   }
 
   .swoop-qp.time-grid-popup .grid-body,
   .swoop-qp .time-grid-popup .grid-body {
-    max-height: 268px;
+    max-height: 252px;
   }
 }
 

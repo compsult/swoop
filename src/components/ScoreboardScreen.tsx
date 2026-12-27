@@ -115,9 +115,9 @@ export function ScoreboardScreen({
   const nextRoundNum = game.rounds.length + 1;
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-lg flex-col">
+    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col min-[600px]:max-w-2xl md:max-w-3xl lg:max-w-5xl">
       {/* Sticky Header */}
-      <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-stone-200/80 bg-white/90 px-3 py-3 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/90">
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-stone-200/80 bg-white/90 px-3 py-2.5 backdrop-blur-md sm:px-5 sm:py-3 dark:border-slate-800/80 dark:bg-slate-950/90">
         <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
@@ -180,7 +180,7 @@ export function ScoreboardScreen({
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 space-y-5 px-4 pt-4 pb-32">
+      <main className="flex-1 space-y-4 px-3.5 pt-3 pb-24 sm:px-5 sm:pt-4">
         {/* Game Over / Winner Card */}
         {showGameOverCard && game.rounds.length > 0 && (
           <section className="rounded-3xl border border-amber-300/90 bg-gradient-to-br from-amber-50 via-white to-teal-50 p-5 shadow-sm dark:border-amber-500/40 dark:from-amber-950/40 dark:via-slate-900 dark:to-teal-950/40">
@@ -235,9 +235,11 @@ export function ScoreboardScreen({
           </section>
         )}
 
+        {/* Standings + Round History (stacked on phone/portrait tablet, side-by-side on wide screens) */}
+        <div className="space-y-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-5 lg:space-y-0">
         {/* Standings / Running Tally Cards */}
-        <section aria-label="Running Tally">
-          <div className="space-y-2.5">
+        <section aria-label="Running Tally" className="lg:col-span-6">
+          <div className="grid grid-cols-1 gap-2 min-[600px]:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
             {orderedStandings.map((entry) => {
               const progressColor = entry.isBusted
                 ? '#e11d48'
@@ -259,17 +261,17 @@ export function ScoreboardScreen({
                       : hexToRgba(entry.player.color, isDark ? 0.48 : 0.36),
                     boxShadow: `inset 4px 0 0 ${entry.player.color}`,
                   }}
-                  className={`rounded-2xl border p-3.5 pl-4 shadow-2xs transition ${
+                  className={`rounded-2xl border p-3 pl-3.5 shadow-2xs transition ${
                     entry.isLeader && !entry.isBusted
                       ? 'ring-2 ring-amber-400/70 dark:ring-amber-400/50'
                       : ''
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <div className="tabular-nums flex w-6 shrink-0 items-center justify-center text-base font-bold text-slate-600 dark:text-slate-300">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <div className="tabular-nums flex w-5 shrink-0 items-center justify-center text-sm font-bold text-slate-600 dark:text-slate-300">
                         {entry.isLeader ? (
-                          <Trophy className="h-5 w-5 text-amber-500" />
+                          <Trophy className="h-4.5 w-4.5 text-amber-500" />
                         ) : (
                           `${entry.rank}`
                         )}
@@ -295,10 +297,10 @@ export function ScoreboardScreen({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex shrink-0 items-center gap-2">
                       {entry.lastRoundScore !== null && (
                         <span
-                          className={`tabular-nums rounded-lg px-2 py-0.5 text-sm font-bold ${
+                          className={`tabular-nums rounded-lg px-2 py-0.5 text-xs font-bold sm:text-sm ${
                             entry.lastRoundWentOut
                               ? 'bg-emerald-600 text-white shadow-2xs dark:bg-emerald-500 dark:text-slate-950'
                               : entry.lastRoundScore >= 50
@@ -309,14 +311,14 @@ export function ScoreboardScreen({
                           {entry.lastRoundWentOut ? '0 ★' : `+${entry.lastRoundScore}`}
                         </span>
                       )}
-                      <span className="tabular-nums min-w-[48px] text-right text-3xl font-extrabold text-slate-900 dark:text-white">
+                      <span className="tabular-nums min-w-[40px] text-right text-2xl font-extrabold text-slate-900 sm:text-3xl dark:text-white">
                         {entry.total}
                       </span>
                     </div>
                   </div>
 
                   {game.targetScore !== null && (
-                    <div className="mt-3 h-3 w-full overflow-hidden rounded-full bg-white/80 ring-1 ring-black/10 dark:bg-slate-950/70 dark:ring-white/10">
+                    <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-white/80 ring-1 ring-black/10 dark:bg-slate-950/70 dark:ring-white/10">
                       <div
                         className="h-full rounded-full transition-all duration-300"
                         style={{
@@ -333,7 +335,7 @@ export function ScoreboardScreen({
         </section>
 
         {/* Round-by-Round History Table */}
-        <section>
+        <section className="lg:col-span-6">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Round History
@@ -361,11 +363,11 @@ export function ScoreboardScreen({
                 <table className="w-full border-collapse text-base">
                   <thead>
                     <tr className="border-b border-indigo-200/80 bg-indigo-50/80 text-sm font-bold text-indigo-900 dark:border-indigo-900/60 dark:bg-indigo-950/50 dark:text-indigo-200">
-                      <th className="sticky left-0 z-10 bg-indigo-50 px-3 py-2.5 text-left dark:bg-indigo-950">
+                      <th className="sticky left-0 z-10 bg-indigo-50 px-3 py-2 text-left dark:bg-indigo-950">
                         Rd
                       </th>
                       {tableOrderPlayers.map((p) => (
-                        <th key={p.id} className="min-w-[74px] px-2.5 py-2.5 text-right">
+                        <th key={p.id} className="min-w-[68px] px-2.5 py-2 text-right">
                           <span className="inline-flex max-w-[88px] items-center justify-end gap-1 truncate">
                             <span
                               className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -380,7 +382,7 @@ export function ScoreboardScreen({
                   <tbody className="divide-y divide-stone-100 dark:divide-slate-800/80">
                     {game.rounds.map((round) => (
                       <tr key={round.id} className="hover:bg-stone-50/70 dark:hover:bg-slate-800/30">
-                        <td className="tabular-nums sticky left-0 z-10 bg-white px-3 py-2 text-sm font-bold text-slate-400 dark:bg-slate-900 dark:text-slate-500">
+                        <td className="tabular-nums sticky left-0 z-10 bg-white px-3 py-1.5 text-sm font-bold text-slate-400 dark:bg-slate-900 dark:text-slate-500">
                           {round.roundNumber}
                         </td>
                         {tableOrderPlayers.map((p) => {
@@ -391,7 +393,7 @@ export function ScoreboardScreen({
                             return (
                               <td
                                 key={p.id}
-                                className="px-2.5 py-2 text-right text-sm text-slate-300 dark:text-slate-700"
+                                className="px-2.5 py-1.5 text-right text-sm text-slate-300 dark:text-slate-700"
                               >
                                 —
                               </td>
@@ -411,7 +413,7 @@ export function ScoreboardScreen({
                                     wentOut,
                                   })
                                 }
-                                className={`tabular-nums inline-flex w-full items-center justify-end rounded-lg px-2 py-2 text-base font-semibold transition hover:bg-teal-50 hover:text-teal-800 active:scale-95 dark:hover:bg-teal-950/60 dark:hover:text-teal-200 ${
+                                className={`tabular-nums inline-flex w-full items-center justify-end rounded-lg px-2 py-1.5 text-base font-semibold transition hover:bg-teal-50 hover:text-teal-800 active:scale-95 dark:hover:bg-teal-950/60 dark:hover:text-teal-200 ${
                                   wentOut
                                     ? 'text-emerald-700 dark:text-emerald-400'
                                     : 'text-slate-800 dark:text-slate-200'
@@ -427,7 +429,7 @@ export function ScoreboardScreen({
                   </tbody>
                   <tfoot>
                     <tr className="border-t-2 border-indigo-200 bg-indigo-50/70 font-bold dark:border-indigo-900/70 dark:bg-indigo-950/40">
-                      <td className="sticky left-0 z-10 bg-indigo-50 px-3 py-2.5 text-sm uppercase tracking-wider text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
+                      <td className="sticky left-0 z-10 bg-indigo-50 px-3 py-2 text-sm uppercase tracking-wider text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
                         Tot
                       </td>
                       {tableOrderPlayers.map((p) => {
@@ -435,7 +437,7 @@ export function ScoreboardScreen({
                         return (
                           <td
                             key={p.id}
-                            className={`tabular-nums px-2.5 py-2.5 text-right text-base font-extrabold ${
+                            className={`tabular-nums px-2.5 py-2 text-right text-base font-extrabold ${
                               s?.isBusted
                                 ? 'text-rose-600 dark:text-rose-400'
                                 : s?.isLeader
@@ -454,15 +456,16 @@ export function ScoreboardScreen({
             </div>
           )}
         </section>
+        </div>
       </main>
 
       {/* Sticky Bottom CTA */}
-      <div className="pb-safe fixed right-0 bottom-0 left-0 z-20 border-t border-stone-200/90 bg-stone-50/95 px-4 pt-3 backdrop-blur-md dark:border-slate-800/90 dark:bg-slate-950/95">
-        <div className="mx-auto max-w-lg">
+      <div className="pb-safe fixed right-0 bottom-0 left-0 z-20 border-t border-stone-200/90 bg-stone-50/95 px-4 pt-2.5 backdrop-blur-md sm:px-5 dark:border-slate-800/90 dark:bg-slate-950/95">
+        <div className="mx-auto max-w-lg min-[600px]:max-w-2xl md:max-w-3xl lg:max-w-5xl">
           <button
             type="button"
             onClick={() => setShowRoundSheet(true)}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3.5 text-lg font-bold text-white shadow-md transition hover:bg-emerald-700 active:scale-[0.99] dark:bg-emerald-600 dark:hover:bg-emerald-500"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3 text-base font-bold text-white shadow-md transition hover:bg-emerald-700 active:scale-[0.99] sm:text-lg dark:bg-emerald-600 dark:hover:bg-emerald-500"
           >
             <Plus className="h-5 w-5" />
             Score Round {nextRoundNum}

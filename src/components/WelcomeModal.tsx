@@ -24,7 +24,7 @@ export function WelcomeModal({ onStartAdding, onClose }: WelcomeModalProps) {
       aria-labelledby="welcome-modal-title"
     >
       <div
-        className="animate-sheet-up w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800"
+        className="animate-sheet-up max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl ring-1 ring-slate-200 sm:max-w-md sm:p-5 dark:bg-slate-900 dark:ring-slate-800"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
