@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { onRequest } from '../../functions/_middleware';
+import worker from '../../worker/index';
 
 function makeNext(body = 'APP_CONTENT') {
   return async () => new Response(body, { status: 200 });
@@ -95,5 +96,23 @@ describe('Cloudflare Pages password middleware', () => {
       next: makeNext(),
     });
     expect(res.status).toBe(401);
+  });
+
+  it('enforces password via Cloudflare Worker ASSETS entrypoint', async () => {
+    const assets = {
+      fetch: async () => new Response('STATIC_INDEX_HTML', { status: 200 }),
+    };
+
+    const blocked = await worker.fetch(new Request('https://swoop.workers.dev/'), {
+      SITE_PASSWORD: 'game-night-secret',
+      ASSETS: assets,
+    });
+    expect(blocked.status).toBe(401);
+
+    const open = await worker.fetch(new Request('https://swoop.workers.dev/'), {
+      ASSETS: assets,
+    });
+    expect(open.status).toBe(200);
+    expect(await open.text()).toBe('STATIC_INDEX_HTML');
   });
 });
