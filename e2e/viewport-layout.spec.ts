@@ -75,7 +75,7 @@ const VIEWPORTS: ViewportCase[] = [
     expectedClass: 'tablet-landscape',
     expectedOrientation: 'landscape',
     expectedFontPx: 14,
-    expectMultiColStandings: false, // side-by-side layout uses 1 col of standings + table beside it
+    expectMultiColStandings: true,
     expectSetupFitsInViewport: true,
     expectScoreboardFitsInViewport: true,
   },
@@ -236,6 +236,13 @@ for (const vp of VIEWPORTS) {
       } else {
         expect(box1!.y).toBeGreaterThan(box0!.y + 10);
       }
+
+      // Standings and Round History stay stacked vertically across all viewports
+      const standingsSecBox = await page.locator('section[aria-label="Running Tally"]').boundingBox();
+      const historySecBox = await page.locator('section[aria-label="Round History"]').boundingBox();
+      expect(standingsSecBox).not.toBeNull();
+      expect(historySecBox).not.toBeNull();
+      expect(historySecBox!.y).toBeGreaterThanOrEqual(standingsSecBox!.y + standingsSecBox!.height - 1);
 
       if (vp.expectScoreboardFitsInViewport) {
         const scrollHeight = await page.evaluate(() => document.documentElement.scrollHeight);

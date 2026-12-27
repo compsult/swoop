@@ -316,10 +316,14 @@ export function RoundEntrySheet({ game, isDark, onSaveRound, onClose }: RoundEnt
                     style={{
                       backgroundColor: hexToRgba(player.color, isDark ? 0.16 : 0.08),
                       borderColor: hexToRgba(player.color, isDark ? 0.42 : 0.3),
-                      boxShadow: `inset 3px 0 0 ${player.color}`,
                     }}
-                    className="flex items-center justify-between gap-2.5 rounded-2xl border px-3 py-2 pl-3.5 transition"
+                    className="relative flex items-center justify-between gap-2.5 overflow-hidden rounded-2xl border px-3 py-2 pl-4 transition"
                   >
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-y-0 left-0 w-1"
+                      style={{ backgroundColor: player.color }}
+                    />
                     <div className="flex min-w-0 items-center gap-2.5">
                       <PlayerAvatar name={player.name} color={player.color} size="sm" />
                       <div className="min-w-0">

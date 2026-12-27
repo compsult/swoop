@@ -115,7 +115,7 @@ export function ScoreboardScreen({
   const nextRoundNum = game.rounds.length + 1;
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col min-[600px]:max-w-2xl md:max-w-3xl lg:max-w-5xl">
+    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col min-[600px]:max-w-2xl">
       {/* Sticky Header */}
       <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-stone-200/80 bg-white/90 px-3 py-2.5 backdrop-blur-md sm:px-5 sm:py-3 dark:border-slate-800/80 dark:bg-slate-950/90">
         <div className="flex min-w-0 items-center gap-2">
@@ -235,11 +235,15 @@ export function ScoreboardScreen({
           </section>
         )}
 
-        {/* Standings + Round History (stacked on phone/portrait tablet, side-by-side on wide screens) */}
-        <div className="space-y-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-5 lg:space-y-0">
+        {/* Standings + Round History (stacked vertically across all viewports) */}
+        <div className="space-y-4">
         {/* Standings / Running Tally Cards */}
-        <section aria-label="Running Tally" className="lg:col-span-6">
-          <div className="grid grid-cols-1 gap-2 min-[600px]:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+        <section aria-label="Running Tally">
+          <div
+            className={`grid grid-cols-1 gap-2.5 ${
+              orderedStandings.length >= 4 ? 'min-[600px]:grid-cols-2' : ''
+            }`}
+          >
             {orderedStandings.map((entry) => {
               const progressColor = entry.isBusted
                 ? '#e11d48'
@@ -253,20 +257,24 @@ export function ScoreboardScreen({
                 <div
                   key={entry.player.id}
                   style={{
-                    backgroundColor: hexToRgba(entry.player.color, isDark ? 0.2 : 0.11),
+                    backgroundColor: hexToRgba(entry.player.color, isDark ? 0.2 : 0.1),
                     borderColor: entry.isBusted
                       ? isDark
                         ? 'rgba(244, 63, 94, 0.7)'
                         : 'rgba(225, 29, 72, 0.55)'
-                      : hexToRgba(entry.player.color, isDark ? 0.48 : 0.36),
-                    boxShadow: `inset 4px 0 0 ${entry.player.color}`,
+                      : hexToRgba(entry.player.color, isDark ? 0.45 : 0.32),
                   }}
-                  className={`rounded-2xl border p-3 pl-3.5 shadow-2xs transition ${
+                  className={`relative overflow-hidden rounded-2xl border p-3 pl-4 shadow-2xs transition ${
                     entry.isLeader && !entry.isBusted
                       ? 'ring-2 ring-amber-400/70 dark:ring-amber-400/50'
                       : ''
                   }`}
                 >
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-y-0 left-0 w-1"
+                    style={{ backgroundColor: entry.player.color }}
+                  />
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
                       <div className="tabular-nums flex w-5 shrink-0 items-center justify-center text-sm font-bold text-slate-600 dark:text-slate-300">
@@ -335,30 +343,37 @@ export function ScoreboardScreen({
         </section>
 
         {/* Round-by-Round History Table */}
-        <section className="lg:col-span-6">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Round History
-            </h2>
-            {game.rounds.length > 0 && (
-              <span className="text-xs font-medium text-slate-400 dark:text-slate-500">
-                Tap any score to edit
-              </span>
-            )}
-          </div>
-
+        <section aria-label="Round History">
           {game.rounds.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-stone-300 bg-white/70 px-5 py-8 text-center dark:border-slate-800 dark:bg-slate-900/50">
-              <Sparkles className="mx-auto mb-2 h-6 w-6 text-teal-600 dark:text-teal-400" />
-              <p className="text-base font-semibold text-slate-800 dark:text-slate-200">
-                Ready for Round 1
-              </p>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Tap <strong>+ Score Round 1</strong> below when the first hand wraps up.
-              </p>
+            <div className="overflow-hidden rounded-2xl border border-stone-200/90 bg-white/85 shadow-2xs dark:border-slate-800 dark:bg-slate-900/60">
+              <div className="flex items-center justify-between border-b border-stone-200/70 bg-stone-50/80 px-4 py-2.5 dark:border-slate-800 dark:bg-slate-900/80">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Round History
+                </h2>
+                <span className="text-xs font-medium text-slate-400 dark:text-slate-500">
+                  0 rounds
+                </span>
+              </div>
+              <div className="px-5 py-8 text-center">
+                <Sparkles className="mx-auto mb-2 h-6 w-6 text-teal-600 dark:text-teal-400" />
+                <p className="text-base font-semibold text-slate-800 dark:text-slate-200">
+                  Ready for Round 1
+                </p>
+                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                  Tap <strong>+ Score Round 1</strong> below when the first hand wraps up.
+                </p>
+              </div>
             </div>
           ) : (
             <div className="overflow-hidden rounded-2xl border border-indigo-200/80 bg-white shadow-2xs dark:border-indigo-900/50 dark:bg-slate-900">
+              <div className="flex items-center justify-between border-b border-indigo-100 bg-indigo-50/40 px-4 py-2 dark:border-indigo-900/50 dark:bg-indigo-950/30">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-indigo-800/80 dark:text-indigo-300">
+                  Round History
+                </h2>
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  Tap any score to edit
+                </span>
+              </div>
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-base">
                   <thead>
@@ -461,7 +476,7 @@ export function ScoreboardScreen({
 
       {/* Sticky Bottom CTA */}
       <div className="pb-safe fixed right-0 bottom-0 left-0 z-20 border-t border-stone-200/90 bg-stone-50/95 px-4 pt-2.5 backdrop-blur-md sm:px-5 dark:border-slate-800/90 dark:bg-slate-950/95">
-        <div className="mx-auto max-w-lg min-[600px]:max-w-2xl md:max-w-3xl lg:max-w-5xl">
+        <div className="mx-auto max-w-lg min-[600px]:max-w-2xl">
           <button
             type="button"
             onClick={() => setShowRoundSheet(true)}
