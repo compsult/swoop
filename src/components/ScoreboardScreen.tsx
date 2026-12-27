@@ -15,7 +15,7 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import { computeStandings, isTargetReached } from '../lib/scoring';
+import { computeStandings, hexToRgba, isTargetReached } from '../lib/scoring';
 import { TARGET_SCORE_ITEMS } from '../lib/swoopOptions';
 import { QuickpickSelector } from '../quickpick';
 import { EditScoreModal } from './EditScoreModal';
@@ -117,7 +117,7 @@ export function ScoreboardScreen({
   return (
     <div className="mx-auto flex min-h-dvh max-w-lg flex-col">
       {/* Sticky Header */}
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-stone-200/80 bg-stone-50/90 px-3 py-3 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/90">
+      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-stone-200/80 bg-white/90 px-3 py-3 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/90">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -132,7 +132,7 @@ export function ScoreboardScreen({
               <h1 className="text-sm font-bold text-slate-900 dark:text-white">
                 {game.rounds.length === 0 ? 'New Game' : `After Round ${game.rounds.length}`}
               </h1>
-              <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800 dark:bg-teal-950 dark:text-teal-300">
+              <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-800 dark:bg-violet-950 dark:text-violet-300">
                 {game.targetScore ? `Goal ${game.targetScore}` : 'Unlimited'}
               </span>
             </div>
@@ -146,9 +146,9 @@ export function ScoreboardScreen({
           <button
             type="button"
             onClick={() => setSortMode((m) => (m === 'rank' ? 'table' : 'rank'))}
-            className="inline-flex h-9 items-center gap-1 rounded-xl border border-stone-200 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-stone-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex h-9 items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50/80 px-2.5 text-xs font-semibold text-indigo-800 shadow-2xs hover:bg-indigo-100 dark:border-indigo-800/70 dark:bg-indigo-950/60 dark:text-indigo-200 dark:hover:bg-indigo-950"
           >
-            <ArrowUpDown className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" />
+            <ArrowUpDown className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
             {sortMode === 'rank' ? 'Rank' : 'Table'}
           </button>
           <button
@@ -246,30 +246,37 @@ export function ScoreboardScreen({
             </span>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             {orderedStandings.map((entry) => {
-              const barColor = entry.isBusted
-                ? 'bg-rose-500'
-                : entry.progressPct >= 85
-                  ? 'bg-rose-400'
-                  : entry.progressPct >= 65
-                    ? 'bg-amber-400'
-                    : 'bg-teal-500';
+              const progressColor = entry.isBusted
+                ? '#e11d48'
+                : entry.progressPct >= 90
+                  ? '#f43f5e'
+                  : entry.progressPct >= 75
+                    ? '#f59e0b'
+                    : entry.player.color;
 
               return (
                 <div
                   key={entry.player.id}
-                  className={`rounded-2xl border p-3.5 shadow-2xs transition ${
-                    entry.isBusted
-                      ? 'border-rose-300 bg-rose-50/70 dark:border-rose-900/80 dark:bg-rose-950/30'
-                      : entry.isLeader
-                        ? 'border-amber-300/90 bg-white dark:border-amber-500/40 dark:bg-slate-900'
-                        : 'border-stone-200 bg-white dark:border-slate-800 dark:bg-slate-900'
+                  style={{
+                    backgroundColor: hexToRgba(entry.player.color, isDark ? 0.2 : 0.11),
+                    borderColor: entry.isBusted
+                      ? isDark
+                        ? 'rgba(244, 63, 94, 0.7)'
+                        : 'rgba(225, 29, 72, 0.55)'
+                      : hexToRgba(entry.player.color, isDark ? 0.48 : 0.36),
+                    boxShadow: `inset 4px 0 0 ${entry.player.color}`,
+                  }}
+                  className={`rounded-2xl border p-3.5 pl-4 shadow-2xs transition ${
+                    entry.isLeader && !entry.isBusted
+                      ? 'ring-2 ring-amber-400/70 dark:ring-amber-400/50'
+                      : ''
                   }`}
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <div className="tabular-nums flex w-6 shrink-0 items-center justify-center text-sm font-bold text-slate-400 dark:text-slate-500">
+                      <div className="tabular-nums flex w-6 shrink-0 items-center justify-center text-sm font-bold text-slate-600 dark:text-slate-300">
                         {entry.isLeader ? (
                           <Trophy className="h-4 w-4 text-amber-500" />
                         ) : (
@@ -288,7 +295,7 @@ export function ScoreboardScreen({
                             </span>
                           )}
                         </div>
-                        <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                        <div className="flex items-center gap-2 text-[11px] font-medium text-slate-600 dark:text-slate-300">
                           <span>Seat {entry.player.seatIndex + 1}</span>
                           {entry.player.startingScore > 0 && (
                             <span>· Started +{entry.player.startingScore}</span>
@@ -302,10 +309,10 @@ export function ScoreboardScreen({
                         <span
                           className={`tabular-nums rounded-lg px-2 py-0.5 text-xs font-bold ${
                             entry.lastRoundWentOut
-                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                              ? 'bg-emerald-600 text-white shadow-2xs dark:bg-emerald-500 dark:text-slate-950'
                               : entry.lastRoundScore >= 50
-                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300'
-                                : 'bg-stone-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                                ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-300/80 dark:bg-amber-950/90 dark:text-amber-300 dark:ring-amber-700/60'
+                                : 'bg-white/80 text-slate-700 ring-1 ring-black/5 dark:bg-slate-900/75 dark:text-slate-200 dark:ring-white/10'
                           }`}
                         >
                           {entry.lastRoundWentOut ? '0 ★' : `+${entry.lastRoundScore}`}
@@ -318,10 +325,13 @@ export function ScoreboardScreen({
                   </div>
 
                   {game.targetScore !== null && (
-                    <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-stone-100 dark:bg-slate-800">
+                    <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/75 dark:bg-slate-950/60">
                       <div
-                        className={`h-full rounded-full transition-all duration-300 ${barColor}`}
-                        style={{ width: `${Math.max(entry.total > 0 ? 3 : 0, entry.progressPct)}%` }}
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{
+                          width: `${Math.max(entry.total > 0 ? 3 : 0, entry.progressPct)}%`,
+                          backgroundColor: progressColor,
+                        }}
                       />
                     </div>
                   )}
@@ -355,12 +365,12 @@ export function ScoreboardScreen({
               </p>
             </div>
           ) : (
-            <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+            <div className="overflow-hidden rounded-2xl border border-indigo-200/80 bg-white shadow-2xs dark:border-indigo-900/50 dark:bg-slate-900">
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-sm">
                   <thead>
-                    <tr className="border-b border-stone-200 bg-stone-50 text-xs font-bold text-slate-500 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
-                      <th className="sticky left-0 z-10 bg-stone-50 px-3 py-2.5 text-left dark:bg-slate-950">
+                    <tr className="border-b border-indigo-200/80 bg-indigo-50/80 text-xs font-bold text-indigo-900 dark:border-indigo-900/60 dark:bg-indigo-950/50 dark:text-indigo-200">
+                      <th className="sticky left-0 z-10 bg-indigo-50 px-3 py-2.5 text-left dark:bg-indigo-950">
                         Rd
                       </th>
                       {tableOrderPlayers.map((p) => (
@@ -425,8 +435,8 @@ export function ScoreboardScreen({
                     ))}
                   </tbody>
                   <tfoot>
-                    <tr className="border-t-2 border-stone-200 bg-stone-50 font-bold dark:border-slate-700 dark:bg-slate-950/80">
-                      <td className="sticky left-0 z-10 bg-stone-50 px-3 py-2.5 text-xs uppercase tracking-wider text-slate-500 dark:bg-slate-950 dark:text-slate-400">
+                    <tr className="border-t-2 border-indigo-200 bg-indigo-50/70 font-bold dark:border-indigo-900/70 dark:bg-indigo-950/40">
+                      <td className="sticky left-0 z-10 bg-indigo-50 px-3 py-2.5 text-xs uppercase tracking-wider text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
                         Tot
                       </td>
                       {tableOrderPlayers.map((p) => {
@@ -461,7 +471,7 @@ export function ScoreboardScreen({
           <button
             type="button"
             onClick={() => setShowRoundSheet(true)}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-teal-700 py-3.5 text-base font-bold text-white shadow-md transition hover:bg-teal-800 active:scale-[0.99] dark:bg-teal-600 dark:hover:bg-teal-500"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3.5 text-base font-bold text-white shadow-md transition hover:bg-emerald-700 active:scale-[0.99] dark:bg-emerald-600 dark:hover:bg-emerald-500"
           >
             <Plus className="h-5 w-5" />
             Score Round {nextRoundNum}
@@ -473,6 +483,7 @@ export function ScoreboardScreen({
       {showRoundSheet && (
         <RoundEntrySheet
           game={game}
+          isDark={isDark}
           onSaveRound={(scores, wentOutIds) => {
             onAddRound(scores, wentOutIds);
             setShowRoundSheet(false);
@@ -643,8 +654,8 @@ export function ScoreboardScreen({
                           }}
                           className={`rounded-xl border py-2 text-xs font-bold transition ${
                             active
-                              ? 'border-teal-600 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
-                              : 'border-stone-200 bg-stone-50 text-slate-700 hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+                              ? 'border-violet-600 bg-violet-600 text-white dark:border-violet-500 dark:bg-violet-600'
+                              : 'border-violet-200/80 bg-violet-50/60 text-slate-700 hover:bg-violet-100/70 dark:border-violet-900/60 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-violet-950/50'
                           }`}
                         >
                           {opt.label}
@@ -663,8 +674,8 @@ export function ScoreboardScreen({
                         (game.targetScore !== null &&
                           game.targetScore !== 300 &&
                           game.targetScore !== 500)
-                          ? 'border-teal-600 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
-                          : 'border-stone-200 bg-stone-50 text-slate-700 hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+                          ? 'border-violet-600 bg-violet-600 text-white dark:border-violet-500 dark:bg-violet-600'
+                          : 'border-violet-200/80 bg-violet-50/60 text-slate-700 hover:bg-violet-100/70 dark:border-violet-900/60 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-violet-950/50'
                       }`}
                     >
                       Custom

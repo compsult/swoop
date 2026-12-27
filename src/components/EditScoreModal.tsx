@@ -135,21 +135,27 @@ export function EditScoreModal({
               Or add Swoop cards
             </p>
             <div className="grid grid-cols-3 gap-2">
-              {SWOOP_CARDS.map((card) => (
-                <button
-                  key={card.value}
-                  type="button"
-                  onClick={() => handleAddCard(card.value)}
-                  className="flex flex-col items-center rounded-xl border border-slate-200 bg-slate-50 py-2 text-slate-800 transition active:scale-95 hover:border-teal-400 hover:bg-teal-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-teal-500 dark:hover:bg-teal-950/40"
-                >
-                  <span className="tabular-nums text-base font-bold text-teal-700 dark:text-teal-300">
-                    {card.label}
-                  </span>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {card.subtitle}
-                  </span>
-                </button>
-              ))}
+              {SWOOP_CARDS.map((card) => {
+                const toneClass =
+                  card.value === 5
+                    ? 'border-sky-200 bg-sky-50/80 text-sky-700 hover:border-sky-400 dark:border-sky-800/70 dark:bg-sky-950/40 dark:text-sky-300'
+                    : card.value === 10
+                      ? 'border-violet-200 bg-violet-50/80 text-violet-700 hover:border-violet-400 dark:border-violet-800/70 dark:bg-violet-950/40 dark:text-violet-300'
+                      : 'border-amber-300 bg-amber-50/90 text-amber-700 hover:border-amber-400 dark:border-amber-700/70 dark:bg-amber-950/45 dark:text-amber-300';
+                return (
+                  <button
+                    key={card.value}
+                    type="button"
+                    onClick={() => handleAddCard(card.value)}
+                    className={`flex flex-col items-center rounded-xl border py-2 transition active:scale-95 ${toneClass}`}
+                  >
+                    <span className="tabular-nums text-base font-bold">{card.label}</span>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {card.subtitle}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 

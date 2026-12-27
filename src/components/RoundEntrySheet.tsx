@@ -8,7 +8,7 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
-import { calculatePlayerTotal, SWOOP_CARDS } from '../lib/scoring';
+import { calculatePlayerTotal, hexToRgba, SWOOP_CARDS } from '../lib/scoring';
 import { SWOOP_SCORE_ITEMS } from '../lib/swoopOptions';
 import { QuickpickSelector } from '../quickpick';
 import { PlayerAvatar } from './PlayerAvatar';
@@ -16,13 +16,29 @@ import type { ActiveGame } from '../types';
 
 interface RoundEntrySheetProps {
   game: ActiveGame;
+  isDark: boolean;
   onSaveRound: (scores: Record<string, number>, wentOutIds: string[]) => void;
   onClose: () => void;
 }
 
+const CARD_TONE_CLASSES: Record<number, { box: string; value: string }> = {
+  5: {
+    box: 'border-sky-200 bg-sky-50/80 hover:border-sky-400 hover:bg-sky-100/70 dark:border-sky-800/70 dark:bg-sky-950/40 dark:hover:border-sky-500',
+    value: 'text-sky-700 dark:text-sky-300',
+  },
+  10: {
+    box: 'border-violet-200 bg-violet-50/80 hover:border-violet-400 hover:bg-violet-100/70 dark:border-violet-800/70 dark:bg-violet-950/40 dark:hover:border-violet-500',
+    value: 'text-violet-700 dark:text-violet-300',
+  },
+  50: {
+    box: 'border-amber-300 bg-amber-50/90 hover:border-amber-400 hover:bg-amber-100/80 dark:border-amber-700/70 dark:bg-amber-950/45 dark:hover:border-amber-500',
+    value: 'text-amber-700 dark:text-amber-300',
+  },
+};
+
 type InputMode = 'quickpick' | 'cards';
 
-export function RoundEntrySheet({ game, onSaveRound, onClose }: RoundEntrySheetProps) {
+export function RoundEntrySheet({ game, isDark, onSaveRound, onClose }: RoundEntrySheetProps) {
   const orderedPlayers = useMemo(
     () => [...game.players].sort((a, b) => a.seatIndex - b.seatIndex),
     [game.players]
@@ -220,13 +236,13 @@ export function RoundEntrySheet({ game, onSaveRound, onClose }: RoundEntrySheetP
 
         {/* Mode Switcher */}
         <div className="border-b border-stone-100 bg-stone-50/70 px-4 py-2.5 dark:border-slate-800/80 dark:bg-slate-950/40">
-          <div className="grid grid-cols-2 rounded-xl bg-stone-200/80 p-1 dark:bg-slate-800">
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-stone-200/80 p-1 dark:bg-slate-800">
             <button
               type="button"
               onClick={() => setInputMode('quickpick')}
               className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold transition ${
                 inputMode === 'quickpick'
-                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white'
+                  ? 'bg-teal-700 text-white shadow-xs dark:bg-teal-600'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
@@ -238,7 +254,7 @@ export function RoundEntrySheet({ game, onSaveRound, onClose }: RoundEntrySheetP
               onClick={() => setInputMode('cards')}
               className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold transition ${
                 inputMode === 'cards'
-                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white'
+                  ? 'bg-amber-600 text-white shadow-xs dark:bg-amber-500 dark:text-slate-950'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
@@ -251,8 +267,8 @@ export function RoundEntrySheet({ game, onSaveRound, onClose }: RoundEntrySheetP
         {/* Scrollable Middle: Went-out selector + Player List */}
         <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3">
           {/* Step 1: Who went out? */}
-          <div>
-            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/60 p-3 dark:border-emerald-900/60 dark:bg-emerald-950/25">
+            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
               <Sparkles className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
               Who went out? (0 pts)
             </div>
@@ -266,8 +282,8 @@ export function RoundEntrySheet({ game, onSaveRound, onClose }: RoundEntrySheetP
                     onClick={() => handleToggleWentOut(p.id)}
                     className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition active:scale-95 ${
                       isOut
-                        ? 'border-emerald-500 bg-emerald-600 text-white shadow-xs dark:border-emerald-400 dark:bg-emerald-500 dark:text-slate-950'
-                        : 'border-stone-200 bg-stone-50 text-slate-700 hover:border-stone-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-slate-600'
+                        ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs dark:border-emerald-400 dark:bg-emerald-500 dark:text-slate-950'
+                        : 'border-emerald-200/90 bg-white text-slate-700 hover:border-emerald-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-emerald-600'
                     }`}
                   >
                     <span
@@ -297,13 +313,12 @@ export function RoundEntrySheet({ game, onSaveRound, onClose }: RoundEntrySheetP
                 return (
                   <div
                     key={player.id}
-                    className={`flex items-center justify-between gap-2.5 rounded-2xl border px-3 py-2 transition ${
-                      isOut
-                        ? 'border-emerald-200 bg-emerald-50/50 dark:border-emerald-900/60 dark:bg-emerald-950/20'
-                        : hasValue
-                          ? 'border-teal-200/80 bg-white dark:border-teal-900/50 dark:bg-slate-900'
-                          : 'border-stone-200 bg-stone-50/60 dark:border-slate-800 dark:bg-slate-950/40'
-                    }`}
+                    style={{
+                      backgroundColor: hexToRgba(player.color, isDark ? 0.16 : 0.08),
+                      borderColor: hexToRgba(player.color, isDark ? 0.42 : 0.3),
+                      boxShadow: `inset 3px 0 0 ${player.color}`,
+                    }}
+                    className="flex items-center justify-between gap-2.5 rounded-2xl border px-3 py-2 pl-3.5 transition"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       <PlayerAvatar name={player.name} color={player.color} size="sm" />
@@ -431,21 +446,24 @@ export function RoundEntrySheet({ game, onSaveRound, onClose }: RoundEntrySheetP
           {inputMode === 'cards' && (
             <div className="mb-3 space-y-2">
               <div className="grid grid-cols-3 gap-2">
-                {SWOOP_CARDS.map((card) => (
-                  <button
-                    key={card.value}
-                    type="button"
-                    onClick={() => handleCardTap(card.value)}
-                    className="flex flex-col items-center justify-center rounded-2xl border border-stone-200 bg-white py-3.5 shadow-2xs transition active:scale-95 hover:border-teal-400 hover:bg-teal-50/50 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-teal-500 dark:hover:bg-teal-950/40"
-                  >
-                    <span className="tabular-nums text-2xl font-extrabold text-teal-700 dark:text-teal-300">
-                      {card.label}
-                    </span>
-                    <span className="mt-0.5 text-xs font-semibold text-slate-600 dark:text-slate-400">
-                      {card.subtitle}
-                    </span>
-                  </button>
-                ))}
+                {SWOOP_CARDS.map((card) => {
+                  const tone = CARD_TONE_CLASSES[card.value] ?? CARD_TONE_CLASSES[5];
+                  return (
+                    <button
+                      key={card.value}
+                      type="button"
+                      onClick={() => handleCardTap(card.value)}
+                      className={`flex flex-col items-center justify-center rounded-2xl border py-3.5 shadow-2xs transition active:scale-95 ${tone.box}`}
+                    >
+                      <span className={`tabular-nums text-2xl font-extrabold ${tone.value}`}>
+                        {card.label}
+                      </span>
+                      <span className="mt-0.5 text-xs font-semibold text-slate-600 dark:text-slate-400">
+                        {card.subtitle}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
 
               <div className="flex items-center justify-between gap-2">
@@ -494,7 +512,7 @@ export function RoundEntrySheet({ game, onSaveRound, onClose }: RoundEntrySheetP
             type="button"
             disabled={!canSave}
             onClick={handleSave}
-            className="flex w-full items-center justify-center rounded-2xl bg-teal-700 py-3.5 text-base font-bold text-white shadow-md transition hover:bg-teal-800 active:scale-[0.99] disabled:bg-stone-300 disabled:text-stone-500 disabled:shadow-none dark:bg-teal-600 dark:hover:bg-teal-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
+            className="flex w-full items-center justify-center rounded-2xl bg-emerald-600 py-3.5 text-base font-bold text-white shadow-md transition hover:bg-emerald-700 active:scale-[0.99] disabled:bg-stone-300 disabled:text-stone-500 disabled:shadow-none dark:bg-emerald-600 dark:hover:bg-emerald-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
           >
             {canSave
               ? `Save Round ${roundNumber}`
