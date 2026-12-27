@@ -236,16 +236,7 @@ export function ScoreboardScreen({
         )}
 
         {/* Standings / Running Tally Cards */}
-        <section className="space-y-2">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Running Tally
-            </h2>
-            <span className="text-xs font-medium text-slate-400 dark:text-slate-500">
-              {sortMode === 'rank' ? 'Sorted by lowest score' : 'Sorted by table order'}
-            </span>
-          </div>
-
+        <section aria-label="Running Tally">
           <div className="space-y-2.5">
             {orderedStandings.map((entry) => {
               const progressColor = entry.isBusted
@@ -325,7 +316,7 @@ export function ScoreboardScreen({
                   </div>
 
                   {game.targetScore !== null && (
-                    <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/75 dark:bg-slate-950/60">
+                    <div className="mt-3 h-3 w-full overflow-hidden rounded-full bg-white/80 ring-1 ring-black/10 dark:bg-slate-950/70 dark:ring-white/10">
                       <div
                         className="h-full rounded-full transition-all duration-300"
                         style={{
