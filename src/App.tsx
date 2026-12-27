@@ -262,6 +262,13 @@ export default function App() {
     startGameWithPlayers(freshPlayers, state.activeGame.targetScore);
   };
 
+  const handleResetCurrentGame = () => {
+    setState((prev) => ({
+      ...prev,
+      activeGame: null,
+    }));
+  };
+
   // Active game mutations
   const handleAddRound = (scores: Record<string, number>, wentOutIds: string[]) => {
     setState((prev) => {
@@ -502,6 +509,7 @@ export default function App() {
           }
           onStartGame={handleStartGame}
           onResumeGame={() => setScreen('game')}
+          onResetCurrentGame={handleResetCurrentGame}
           onOpenHistory={() => setShowHistory(true)}
           onToggleTheme={handleToggleTheme}
         />

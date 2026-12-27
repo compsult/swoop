@@ -8,6 +8,7 @@ import {
   MoreVertical,
   Play,
   Plus,
+  RotateCcw,
   Sparkles,
   Sun,
   Trash2,
@@ -42,6 +43,7 @@ interface SetupScreenProps {
   onChangeTargetScore: (target: number | null) => void;
   onStartGame: () => void;
   onResumeGame: () => void;
+  onResetCurrentGame: () => void;
   onOpenHistory: () => void;
   onToggleTheme: () => void;
 }
@@ -71,12 +73,14 @@ export function SetupScreen({
   onChangeTargetScore,
   onStartGame,
   onResumeGame,
+  onResetCurrentGame,
   onOpenHistory,
   onToggleTheme,
 }: SetupScreenProps) {
   const [newName, setNewName] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [highlightAddInput, setHighlightAddInput] = useState(false);
+  const [confirmResetGame, setConfirmResetGame] = useState(false);
   const [editingPlayerId, setEditingPlayerId] = useState<string | null>(null);
   const [editNameValue, setEditNameValue] = useState('');
   const [showCustomGoal, setShowCustomGoal] = useState(
@@ -99,6 +103,10 @@ export function SetupScreen({
     const t = window.setTimeout(() => setHighlightAddInput(false), 1800);
     return () => window.clearTimeout(t);
   }, [highlightAddInput]);
+
+  useEffect(() => {
+    setConfirmResetGame(false);
+  }, [activeGame?.id]);
 
   const focusAddPlayerInput = () => {
     setHighlightAddInput(true);
@@ -203,29 +211,76 @@ export function SetupScreen({
 
       {/* Main Content */}
       <main className="flex-1 space-y-3.5 px-4 pt-3 pb-24 sm:space-y-4 sm:px-5 sm:pt-4">
-        {/* Resume Active Game Card */}
+        {/* Resume / Reset Active Game Card */}
         {activeGame && (
-          <button
-            type="button"
-            onClick={onResumeGame}
-            className="flex w-full items-center justify-between rounded-2xl border border-amber-300 bg-amber-50/90 p-3.5 text-left shadow-2xs transition hover:bg-amber-100/80 active:scale-[0.99] dark:border-amber-700/70 dark:bg-amber-950/45 dark:hover:bg-amber-950/75"
-          >
-            <div className="min-w-0 pr-3">
-              <div className="flex items-center gap-2">
-                <span className="inline-flex h-2.5 w-2.5 rounded-full bg-amber-500 dark:bg-amber-400" />
-                <span className="text-sm font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
-                  Game in Progress · Round {activeGame.rounds.length + 1}
-                </span>
+          <section className="rounded-2xl border border-amber-300 bg-amber-50/90 p-3.5 shadow-2xs dark:border-amber-700/70 dark:bg-amber-950/45">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex h-2.5 w-2.5 shrink-0 rounded-full bg-amber-500 dark:bg-amber-400" />
+                  <span className="text-sm font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                    Game in Progress · Round {activeGame.rounds.length + 1}
+                  </span>
+                </div>
+                <p className="mt-0.5 truncate text-base font-medium text-slate-800 dark:text-slate-200">
+                  {activeGame.players.map((p) => p.name).join(', ')}
+                </p>
               </div>
-              <p className="mt-0.5 truncate text-base font-medium text-slate-800 dark:text-slate-200">
-                {activeGame.players.map((p) => p.name).join(', ')}
-              </p>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (activeGame.rounds.length === 0) {
+                      onResetCurrentGame();
+                      setFeedback('Current game reset — saved players kept.');
+                    } else {
+                      setConfirmResetGame((prev) => !prev);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-white/90 px-3 py-2 text-sm font-bold text-amber-900 shadow-2xs transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 active:scale-95 dark:border-amber-700/70 dark:bg-slate-900/70 dark:text-amber-200 dark:hover:border-rose-700 dark:hover:bg-rose-950/60 dark:hover:text-rose-300"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  Reset
+                </button>
+                <button
+                  type="button"
+                  onClick={onResumeGame}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-sm font-bold text-white shadow-xs transition hover:bg-amber-700 active:scale-95 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400"
+                >
+                  <Play className="h-4 w-4 fill-current" />
+                  Resume
+                </button>
+              </div>
             </div>
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2.5 text-sm font-bold text-white shadow-xs dark:bg-amber-500 dark:text-slate-950">
-              <Play className="h-4 w-4 fill-current" />
-              Resume
-            </span>
-          </button>
+
+            {confirmResetGame && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-amber-200/90 pt-3 dark:border-amber-800/60">
+                <p className="text-sm font-medium text-amber-950 dark:text-amber-200">
+                  Reset this game and start anew? Saved players will stay.
+                </p>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmResetGame(false)}
+                    className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-stone-50 dark:border-amber-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmResetGame(false);
+                      onResetCurrentGame();
+                      setFeedback('Current game reset — saved players kept.');
+                    }}
+                    className="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-bold text-white shadow-2xs hover:bg-rose-700 active:scale-95 dark:bg-rose-600 dark:hover:bg-rose-500"
+                  >
+                    Reset Game
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
         )}
 
         {/* Add Player Form */}

@@ -323,6 +323,26 @@ test('keeps root scale stable when tablet browser chrome changes height during s
   expect(afterExpand).toEqual(initial);
 });
 
+test('resets current game on Setup screen without clearing saved or selected players', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await seedStorage(page, SEEDED_GAME_STATE);
+  await page.goto('/');
+
+  // Navigate back from active game to the Setup (first) screen
+  await page.getByRole('button', { name: 'Back to setup' }).click();
+  await expect(page.getByText(/Game in Progress · Round 4/)).toBeVisible();
+
+  // Trigger Reset (with rounds scored, shows confirmation)
+  await page.getByRole('button', { name: 'Reset' }).click();
+  await expect(page.getByText(/Reset this game and start anew/)).toBeVisible();
+  await page.getByRole('button', { name: 'Reset Game' }).click();
+
+  // Active game card disappears, but all 4 players remain saved and selected
+  await expect(page.getByText(/Game in Progress/)).toBeHidden();
+  await expect(page.getByText('Saved Roster (4)')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Start Game \(4 Players\)/ })).toBeEnabled();
+});
+
 test('dynamically adapts root scale and layout on orientation / resize change', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   await seedStorage(page, SEEDED_GAME_STATE);
