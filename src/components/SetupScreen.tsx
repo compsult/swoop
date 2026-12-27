@@ -16,6 +16,8 @@ import {
   X,
 } from 'lucide-react';
 import { PLAYER_COLORS } from '../lib/scoring';
+import { TARGET_SCORE_ITEMS } from '../lib/swoopOptions';
+import { QuickpickSelector } from '../quickpick';
 import { PlayerAvatar } from './PlayerAvatar';
 import type { ActiveGame, RosterPlayer, ThemePreference } from '../types';
 
@@ -424,27 +426,32 @@ export function SetupScreen({
 
           {isCustomActive && (
             <div className="mt-3 flex items-center gap-2">
-              <label
-                htmlFor="custom-goal-input"
-                className="text-xs font-medium text-slate-600 dark:text-slate-300"
-              >
+              <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
                 End score:
-              </label>
-              <input
-                id="custom-goal-input"
-                type="number"
-                inputMode="numeric"
-                min={50}
-                max={9999}
-                step={5}
-                value={customGoalInput}
-                onChange={(e) => {
-                  const val = e.target.value.replace(/[^0-9]/g, '');
+              </span>
+              <QuickpickSelector
+                className="swoop-qp"
+                items={TARGET_SCORE_ITEMS}
+                selectedValue={customGoalInput || null}
+                onTimeChange={(selected) => {
+                  const val =
+                    typeof selected === 'string' ? selected : selected?.value ?? null;
+                  if (!val) {
+                    setCustomGoalInput('');
+                    return;
+                  }
                   setCustomGoalInput(val);
                   const num = parseInt(val, 10);
                   if (num >= 10) onChangeTargetScore(num);
                 }}
-                className="tabular-nums w-28 rounded-xl border border-stone-300 bg-stone-50 px-3 py-1.5 text-sm font-bold text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                placeholder="End score"
+                columns={5}
+                width="124px"
+                popupWidth="264px"
+                filterMode="prefix-first"
+                allowCustomNumeric
+                fixedPopup
+                inputMode="numeric"
               />
               <span className="text-xs text-slate-500 dark:text-slate-400">points</span>
             </div>

@@ -19,6 +19,21 @@ export function buildSwoopScoreItems(maxScore = 350): QuickpickItem[] {
 export const SWOOP_SCORE_ITEMS: QuickpickItem[] = buildSwoopScoreItems(350);
 
 /**
+ * Generates common Swoop game target (end) scores in multiples of 50 (50..1000).
+ * 20 items = 4 clean rows of 5 columns in Quickpick-ui.
+ */
+export function buildTargetScoreItems(minScore = 50, maxScore = 1000, step = 50): QuickpickItem[] {
+  const items: QuickpickItem[] = [];
+  for (let score = minScore; score <= maxScore; score += step) {
+    const str = String(score);
+    items.push({ value: str, label: str });
+  }
+  return items;
+}
+
+export const TARGET_SCORE_ITEMS: QuickpickItem[] = buildTargetScoreItems(50, 1000, 50);
+
+/**
  * Prefix-first numeric filter for Swoop scores:
  * 1. Exact match first (e.g. "50" -> 50)
  * 2. Starts-with matches next (e.g. "7" -> 70, 75; "5" -> 5, 50, 55)

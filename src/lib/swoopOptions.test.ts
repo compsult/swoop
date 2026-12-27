@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildSwoopScoreItems, filterSwoopScores, SWOOP_SCORE_ITEMS } from './swoopOptions';
+import {
+  buildSwoopScoreItems,
+  filterSwoopScores,
+  SWOOP_SCORE_ITEMS,
+  TARGET_SCORE_ITEMS,
+} from './swoopOptions';
 
 describe('Quickpick Swoop score options & prefix-first filtering', () => {
   it('generates multiples of 5 from 0 through 350', () => {
@@ -23,5 +28,14 @@ describe('Quickpick Swoop score options & prefix-first filtering', () => {
 
     const for50 = filterSwoopScores(items, '50').map((i) => i.value);
     expect(for50).toEqual(['50']);
+  });
+
+  it('generates 20 clean target end scores from 50 to 1000 in steps of 50', () => {
+    expect(TARGET_SCORE_ITEMS).toHaveLength(20);
+    expect(TARGET_SCORE_ITEMS[0]).toEqual({ value: '50', label: '50' });
+    expect(TARGET_SCORE_ITEMS[TARGET_SCORE_ITEMS.length - 1]).toEqual({
+      value: '1000',
+      label: '1000',
+    });
   });
 });

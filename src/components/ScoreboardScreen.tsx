@@ -16,6 +16,8 @@ import {
   X,
 } from 'lucide-react';
 import { computeStandings, isTargetReached } from '../lib/scoring';
+import { TARGET_SCORE_ITEMS } from '../lib/swoopOptions';
+import { QuickpickSelector } from '../quickpick';
 import { EditScoreModal } from './EditScoreModal';
 import { PlayerAvatar } from './PlayerAvatar';
 import { RoundEntrySheet } from './RoundEntrySheet';
@@ -67,10 +69,18 @@ export function ScoreboardScreen({
     wentOut: boolean;
   } | null>(null);
 
-  // Late player form state inside Game Menu
+  // Late player & custom target state inside Game Menu
   const [latePlayerMode, setLatePlayerMode] = useState<'none' | 'add'>('none');
   const [lateNewName, setLateNewName] = useState('');
   const [lateStartMode, setLateStartMode] = useState<'zero' | 'highest'>('highest');
+  const [showCustomGoal, setShowCustomGoal] = useState(
+    game.targetScore !== null && game.targetScore !== 300 && game.targetScore !== 500
+  );
+  const [customGoalInput, setCustomGoalInput] = useState(
+    game.targetScore !== null && game.targetScore !== 300 && game.targetScore !== 500
+      ? String(game.targetScore)
+      : '250'
+  );
 
   const standings = useMemo(() => computeStandings(game), [game]);
 
@@ -153,6 +163,12 @@ export function ScoreboardScreen({
             type="button"
             onClick={() => {
               setLatePlayerMode('none');
+              const isCustom =
+                game.targetScore !== null &&
+                game.targetScore !== 300 &&
+                game.targetScore !== 500;
+              setShowCustomGoal(isCustom);
+              setCustomGoalInput(isCustom ? String(game.targetScore) : '250');
               setShowMenu(true);
             }}
             aria-label="Game menu"
@@ -615,22 +631,81 @@ export function ScoreboardScreen({
                     {[
                       { label: '300', value: 300 },
                       { label: '500', value: 500 },
-                      { label: 'Unlimited', value: null },
-                    ].map((opt) => (
-                      <button
-                        key={opt.label}
-                        type="button"
-                        onClick={() => onUpdateTargetScore(opt.value)}
-                        className={`rounded-xl border py-2 text-xs font-bold ${
-                          game.targetScore === opt.value
-                            ? 'border-teal-600 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
-                            : 'border-stone-200 bg-stone-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
+                    ].map((opt) => {
+                      const active = !showCustomGoal && game.targetScore === opt.value;
+                      return (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          onClick={() => {
+                            setShowCustomGoal(false);
+                            onUpdateTargetScore(opt.value);
+                          }}
+                          className={`rounded-xl border py-2 text-xs font-bold transition ${
+                            active
+                              ? 'border-teal-600 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
+                              : 'border-stone-200 bg-stone-50 text-slate-700 hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowCustomGoal(true);
+                        const parsed = parseInt(customGoalInput, 10);
+                        if (parsed >= 10) onUpdateTargetScore(parsed);
+                      }}
+                      className={`rounded-xl border py-2 text-xs font-bold transition ${
+                        showCustomGoal ||
+                        (game.targetScore !== null &&
+                          game.targetScore !== 300 &&
+                          game.targetScore !== 500)
+                          ? 'border-teal-600 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
+                          : 'border-stone-200 bg-stone-50 text-slate-700 hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      Custom
+                    </button>
                   </div>
+
+                  {(showCustomGoal ||
+                    (game.targetScore !== null &&
+                      game.targetScore !== 300 &&
+                      game.targetScore !== 500)) && (
+                    <div className="mt-2.5 flex items-center gap-2">
+                      <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                        End score:
+                      </span>
+                      <QuickpickSelector
+                        className="swoop-qp"
+                        items={TARGET_SCORE_ITEMS}
+                        selectedValue={customGoalInput || null}
+                        onTimeChange={(selected) => {
+                          const val =
+                            typeof selected === 'string' ? selected : selected?.value ?? null;
+                          if (!val) {
+                            setCustomGoalInput('');
+                            return;
+                          }
+                          setCustomGoalInput(val);
+                          const num = parseInt(val, 10);
+                          if (num >= 10) onUpdateTargetScore(num);
+                        }}
+                        placeholder="End score"
+                        columns={5}
+                        width="124px"
+                        popupWidth="264px"
+                        filterMode="prefix-first"
+                        allowCustomNumeric
+                        fixedPopup
+                        inputMode="numeric"
+                      />
+                      <span className="text-xs text-slate-500 dark:text-slate-400">pts</span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-1.5 border-t border-stone-200 pt-3 dark:border-slate-800">
