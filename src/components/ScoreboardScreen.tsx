@@ -1,0 +1,716 @@
+import { useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowUpDown,
+  Flag,
+  Moon,
+  MoreHorizontal,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Sun,
+  Trophy,
+  Undo2,
+  UserMinus,
+  UserPlus,
+  X,
+} from 'lucide-react';
+import { computeStandings, isTargetReached } from '../lib/scoring';
+import { EditScoreModal } from './EditScoreModal';
+import { PlayerAvatar } from './PlayerAvatar';
+import { RoundEntrySheet } from './RoundEntrySheet';
+import type { ActiveGame, RosterPlayer } from '../types';
+
+interface ScoreboardScreenProps {
+  game: ActiveGame;
+  roster: RosterPlayer[];
+  isDark: boolean;
+  onGoToSetup: () => void;
+  onToggleTheme: () => void;
+  onAddRound: (scores: Record<string, number>, wentOutIds: string[]) => void;
+  onEditRoundScore: (roundId: string, playerId: string, score: number, wentOut: boolean) => void;
+  onUndoLastRound: () => void;
+  onKeepPlaying: () => void;
+  onFinishGame: () => void;
+  onRematch: () => void;
+  onUpdateTargetScore: (targetScore: number | null) => void;
+  onAddLatePlayer: (nameOrId: { rosterId?: string; newName?: string }, startingScore: number) => void;
+  onRemovePlayerFromGame: (playerId: string) => void;
+}
+
+type SortMode = 'rank' | 'table';
+
+export function ScoreboardScreen({
+  game,
+  roster,
+  isDark,
+  onGoToSetup,
+  onToggleTheme,
+  onAddRound,
+  onEditRoundScore,
+  onUndoLastRound,
+  onKeepPlaying,
+  onFinishGame,
+  onRematch,
+  onUpdateTargetScore,
+  onAddLatePlayer,
+  onRemovePlayerFromGame,
+}: ScoreboardScreenProps) {
+  const [sortMode, setSortMode] = useState<SortMode>('rank');
+  const [showRoundSheet, setShowRoundSheet] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
+  const [editingCell, setEditingCell] = useState<{
+    roundId: string;
+    roundNumber: number;
+    playerId: string;
+    score: number;
+    wentOut: boolean;
+  } | null>(null);
+
+  // Late player form state inside Game Menu
+  const [latePlayerMode, setLatePlayerMode] = useState<'none' | 'add'>('none');
+  const [lateNewName, setLateNewName] = useState('');
+  const [lateStartMode, setLateStartMode] = useState<'zero' | 'highest'>('highest');
+
+  const standings = useMemo(() => computeStandings(game), [game]);
+
+  const orderedStandings = useMemo(() => {
+    if (sortMode === 'rank') return standings;
+    return [...standings].sort((a, b) => a.player.seatIndex - b.player.seatIndex);
+  }, [sortMode, standings]);
+
+  const tableOrderPlayers = useMemo(
+    () => [...game.players].sort((a, b) => a.seatIndex - b.seatIndex),
+    [game.players]
+  );
+
+  const targetHit = useMemo(() => isTargetReached(game), [game]);
+  const showGameOverCard = game.finished || (targetHit && !game.continuedPastTarget);
+
+  const winners = useMemo(() => standings.filter((s) => s.rank === 1), [standings]);
+  const highestScore = useMemo(
+    () => standings.reduce((max, s) => Math.max(max, s.total), 0),
+    [standings]
+  );
+
+  const availableRosterPlayers = useMemo(() => {
+    const activeIds = new Set(game.players.map((p) => p.id));
+    return roster.filter((r) => !activeIds.has(r.id));
+  }, [game.players, roster]);
+
+  const editingPlayer = editingCell
+    ? game.players.find((p) => p.id === editingCell.playerId) ?? null
+    : null;
+
+  const nextRoundNum = game.rounds.length + 1;
+
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-lg flex-col">
+      {/* Sticky Header */}
+      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-stone-200/80 bg-stone-50/90 px-3 py-3 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/90">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onGoToSetup}
+            aria-label="Back to setup"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-stone-200 bg-white text-slate-700 shadow-2xs hover:bg-stone-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+          <div>
+            <div className="flex items-center gap-1.5">
+              <h1 className="text-sm font-bold text-slate-900 dark:text-white">
+                {game.rounds.length === 0 ? 'New Game' : `After Round ${game.rounds.length}`}
+              </h1>
+              <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800 dark:bg-teal-950 dark:text-teal-300">
+                {game.targetScore ? `Goal ${game.targetScore}` : 'Unlimited'}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Lowest total wins
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setSortMode((m) => (m === 'rank' ? 'table' : 'rank'))}
+            className="inline-flex h-9 items-center gap-1 rounded-xl border border-stone-200 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-stone-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <ArrowUpDown className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" />
+            {sortMode === 'rank' ? 'Rank' : 'Table'}
+          </button>
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={isDark ? 'Light mode' : 'Dark mode'}
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-stone-200 bg-white text-slate-600 shadow-2xs hover:bg-stone-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setLatePlayerMode('none');
+              setShowMenu(true);
+            }}
+            aria-label="Game menu"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-stone-200 bg-white text-slate-700 shadow-2xs hover:bg-stone-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <MoreHorizontal className="h-4 w-4" />
+          </button>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 space-y-5 px-4 pt-4 pb-32">
+        {/* Game Over / Winner Card */}
+        {showGameOverCard && game.rounds.length > 0 && (
+          <section className="rounded-3xl border border-amber-300/90 bg-gradient-to-br from-amber-50 via-white to-teal-50 p-5 shadow-sm dark:border-amber-500/40 dark:from-amber-950/40 dark:via-slate-900 dark:to-teal-950/40">
+            <div className="flex items-start gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-amber-950 shadow-xs">
+                <Trophy className="h-6 w-6" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                  {targetHit && game.targetScore
+                    ? `${game.targetScore}-Point Limit Reached`
+                    : 'Final Standings'}
+                </p>
+                <h2 className="mt-0.5 text-lg font-extrabold text-slate-900 dark:text-white">
+                  {winners.length > 1
+                    ? `Tie! ${winners.map((w) => w.player.name).join(' & ')}`
+                    : `${winners[0]?.player.name} wins!`}
+                </h2>
+                <p className="tabular-nums text-xs font-medium text-slate-600 dark:text-slate-300">
+                  Winning score: {winners[0]?.total ?? 0} pts across {game.rounds.length}{' '}
+                  {game.rounds.length === 1 ? 'round' : 'rounds'}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={onRematch}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Play Again
+              </button>
+              {!game.finished && (
+                <button
+                  type="button"
+                  onClick={onKeepPlaying}
+                  className="rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                >
+                  Keep Playing
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onGoToSetup}
+                className="rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              >
+                New Setup
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* Standings / Running Tally Cards */}
+        <section className="space-y-2">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Running Tally
+            </h2>
+            <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+              {sortMode === 'rank' ? 'Sorted by lowest score' : 'Sorted by table order'}
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            {orderedStandings.map((entry) => {
+              const barColor = entry.isBusted
+                ? 'bg-rose-500'
+                : entry.progressPct >= 85
+                  ? 'bg-rose-400'
+                  : entry.progressPct >= 65
+                    ? 'bg-amber-400'
+                    : 'bg-teal-500';
+
+              return (
+                <div
+                  key={entry.player.id}
+                  className={`rounded-2xl border p-3.5 shadow-2xs transition ${
+                    entry.isBusted
+                      ? 'border-rose-300 bg-rose-50/70 dark:border-rose-900/80 dark:bg-rose-950/30'
+                      : entry.isLeader
+                        ? 'border-amber-300/90 bg-white dark:border-amber-500/40 dark:bg-slate-900'
+                        : 'border-stone-200 bg-white dark:border-slate-800 dark:bg-slate-900'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <div className="tabular-nums flex w-6 shrink-0 items-center justify-center text-sm font-bold text-slate-400 dark:text-slate-500">
+                        {entry.isLeader ? (
+                          <Trophy className="h-4 w-4 text-amber-500" />
+                        ) : (
+                          `${entry.rank}`
+                        )}
+                      </div>
+                      <PlayerAvatar name={entry.player.name} color={entry.player.color} size="sm" />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                            {entry.player.name}
+                          </p>
+                          {entry.isBusted && game.targetScore && (
+                            <span className="rounded-md bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                              {game.targetScore}+
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                          <span>Seat {entry.player.seatIndex + 1}</span>
+                          {entry.player.startingScore > 0 && (
+                            <span>· Started +{entry.player.startingScore}</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2.5">
+                      {entry.lastRoundScore !== null && (
+                        <span
+                          className={`tabular-nums rounded-lg px-2 py-0.5 text-xs font-bold ${
+                            entry.lastRoundWentOut
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                              : entry.lastRoundScore >= 50
+                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300'
+                                : 'bg-stone-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                          }`}
+                        >
+                          {entry.lastRoundWentOut ? '0 ★' : `+${entry.lastRoundScore}`}
+                        </span>
+                      )}
+                      <span className="tabular-nums min-w-[44px] text-right text-2xl font-extrabold text-slate-900 dark:text-white">
+                        {entry.total}
+                      </span>
+                    </div>
+                  </div>
+
+                  {game.targetScore !== null && (
+                    <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-stone-100 dark:bg-slate-800">
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 ${barColor}`}
+                        style={{ width: `${Math.max(entry.total > 0 ? 3 : 0, entry.progressPct)}%` }}
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Round-by-Round History Table */}
+        <section>
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Round History
+            </h2>
+            {game.rounds.length > 0 && (
+              <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                Tap any score to edit
+              </span>
+            )}
+          </div>
+
+          {game.rounds.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-stone-300 bg-white/70 px-5 py-8 text-center dark:border-slate-800 dark:bg-slate-900/50">
+              <Sparkles className="mx-auto mb-2 h-6 w-6 text-teal-600 dark:text-teal-400" />
+              <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                Ready for Round 1
+              </p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Tap <strong>+ Score Round 1</strong> below when the first hand wraps up.
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-stone-200 bg-stone-50 text-xs font-bold text-slate-500 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
+                      <th className="sticky left-0 z-10 bg-stone-50 px-3 py-2.5 text-left dark:bg-slate-950">
+                        Rd
+                      </th>
+                      {tableOrderPlayers.map((p) => (
+                        <th key={p.id} className="min-w-[68px] px-2.5 py-2.5 text-right">
+                          <span className="inline-flex max-w-[74px] items-center justify-end gap-1 truncate">
+                            <span
+                              className="h-2 w-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: p.color }}
+                            />
+                            <span className="truncate">{p.name}</span>
+                          </span>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-100 dark:divide-slate-800/80">
+                    {game.rounds.map((round) => (
+                      <tr key={round.id} className="hover:bg-stone-50/70 dark:hover:bg-slate-800/30">
+                        <td className="tabular-nums sticky left-0 z-10 bg-white px-3 py-2 text-xs font-bold text-slate-400 dark:bg-slate-900 dark:text-slate-500">
+                          {round.roundNumber}
+                        </td>
+                        {tableOrderPlayers.map((p) => {
+                          const score = round.scores[p.id];
+                          const wentOut = round.wentOutIds.includes(p.id);
+
+                          if (typeof score !== 'number') {
+                            return (
+                              <td
+                                key={p.id}
+                                className="px-2.5 py-2 text-right text-xs text-slate-300 dark:text-slate-700"
+                              >
+                                —
+                              </td>
+                            );
+                          }
+
+                          return (
+                            <td key={p.id} className="p-1 text-right">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setEditingCell({
+                                    roundId: round.id,
+                                    roundNumber: round.roundNumber,
+                                    playerId: p.id,
+                                    score,
+                                    wentOut,
+                                  })
+                                }
+                                className={`tabular-nums inline-flex w-full items-center justify-end rounded-lg px-2 py-1.5 text-sm font-semibold transition hover:bg-teal-50 hover:text-teal-800 active:scale-95 dark:hover:bg-teal-950/60 dark:hover:text-teal-200 ${
+                                  wentOut
+                                    ? 'text-emerald-700 dark:text-emerald-400'
+                                    : 'text-slate-800 dark:text-slate-200'
+                                }`}
+                              >
+                                {wentOut ? '0 ★' : score}
+                              </button>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="border-t-2 border-stone-200 bg-stone-50 font-bold dark:border-slate-700 dark:bg-slate-950/80">
+                      <td className="sticky left-0 z-10 bg-stone-50 px-3 py-2.5 text-xs uppercase tracking-wider text-slate-500 dark:bg-slate-950 dark:text-slate-400">
+                        Tot
+                      </td>
+                      {tableOrderPlayers.map((p) => {
+                        const s = standings.find((item) => item.player.id === p.id);
+                        return (
+                          <td
+                            key={p.id}
+                            className={`tabular-nums px-2.5 py-2.5 text-right text-sm font-extrabold ${
+                              s?.isBusted
+                                ? 'text-rose-600 dark:text-rose-400'
+                                : s?.isLeader
+                                  ? 'text-teal-700 dark:text-teal-300'
+                                  : 'text-slate-900 dark:text-white'
+                            }`}
+                          >
+                            {s?.total ?? 0}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          )}
+        </section>
+      </main>
+
+      {/* Sticky Bottom CTA */}
+      <div className="pb-safe fixed right-0 bottom-0 left-0 z-20 border-t border-stone-200/90 bg-stone-50/95 px-4 pt-3 backdrop-blur-md dark:border-slate-800/90 dark:bg-slate-950/95">
+        <div className="mx-auto max-w-lg">
+          <button
+            type="button"
+            onClick={() => setShowRoundSheet(true)}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-teal-700 py-3.5 text-base font-bold text-white shadow-md transition hover:bg-teal-800 active:scale-[0.99] dark:bg-teal-600 dark:hover:bg-teal-500"
+          >
+            <Plus className="h-5 w-5" />
+            Score Round {nextRoundNum}
+          </button>
+        </div>
+      </div>
+
+      {/* Round Entry Sheet */}
+      {showRoundSheet && (
+        <RoundEntrySheet
+          game={game}
+          onSaveRound={(scores, wentOutIds) => {
+            onAddRound(scores, wentOutIds);
+            setShowRoundSheet(false);
+          }}
+          onClose={() => setShowRoundSheet(false)}
+        />
+      )}
+
+      {/* Edit Cell Modal */}
+      {editingCell && editingPlayer && (
+        <EditScoreModal
+          player={editingPlayer}
+          roundNumber={editingCell.roundNumber}
+          initialScore={editingCell.score}
+          initialWentOut={editingCell.wentOut}
+          onSave={(score, wentOut) => {
+            onEditRoundScore(editingCell.roundId, editingCell.playerId, score, wentOut);
+            setEditingCell(null);
+          }}
+          onClose={() => setEditingCell(null)}
+        />
+      )}
+
+      {/* Game Menu Modal */}
+      {showMenu && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-3 backdrop-blur-xs sm:items-center"
+          onClick={() => setShowMenu(false)}
+        >
+          <div
+            className="animate-sheet-up max-h-[85vh] w-full max-w-sm overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">Game Options</h2>
+              <button
+                type="button"
+                onClick={() => setShowMenu(false)}
+                aria-label="Close menu"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {latePlayerMode === 'add' ? (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Add Late Player
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setLatePlayerMode('none')}
+                    className="text-xs font-semibold text-teal-700 dark:text-teal-400"
+                  >
+                    Back
+                  </button>
+                </div>
+
+                <div>
+                  <p className="mb-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    Starting score
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setLateStartMode('highest')}
+                      className={`rounded-xl border px-3 py-2 text-xs font-bold ${
+                        lateStartMode === 'highest'
+                          ? 'border-teal-600 bg-teal-50 text-teal-800 dark:border-teal-400 dark:bg-teal-950/60 dark:text-teal-200'
+                          : 'border-stone-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      Match Highest ({highestScore})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLateStartMode('zero')}
+                      className={`rounded-xl border px-3 py-2 text-xs font-bold ${
+                        lateStartMode === 'zero'
+                          ? 'border-teal-600 bg-teal-50 text-teal-800 dark:border-teal-400 dark:bg-teal-950/60 dark:text-teal-200'
+                          : 'border-stone-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      Start at 0
+                    </button>
+                  </div>
+                </div>
+
+                {availableRosterPlayers.length > 0 && (
+                  <div>
+                    <p className="mb-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                      From saved roster
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {availableRosterPlayers.map((rp) => (
+                        <button
+                          key={rp.id}
+                          type="button"
+                          onClick={() => {
+                            onAddLatePlayer(
+                              { rosterId: rp.id },
+                              lateStartMode === 'highest' ? highestScore : 0
+                            );
+                            setShowMenu(false);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:border-teal-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        >
+                          <PlayerAvatar name={rp.name} color={rp.color} size="xs" />
+                          {rp.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!lateNewName.trim()) return;
+                    onAddLatePlayer(
+                      { newName: lateNewName.trim() },
+                      lateStartMode === 'highest' ? highestScore : 0
+                    );
+                    setLateNewName('');
+                    setShowMenu(false);
+                  }}
+                  className="flex gap-2"
+                >
+                  <input
+                    type="text"
+                    value={lateNewName}
+                    onChange={(e) => setLateNewName(e.target.value)}
+                    placeholder="Or type new player name..."
+                    maxLength={24}
+                    className="flex-1 rounded-xl border border-stone-300 bg-stone-50 px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!lateNewName.trim()}
+                    className="rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-bold text-white disabled:opacity-40 dark:bg-teal-600"
+                  >
+                    Add
+                  </button>
+                </form>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {/* Target score switcher */}
+                <div>
+                  <p className="mb-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    Target score
+                  </p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { label: '300', value: 300 },
+                      { label: '500', value: 500 },
+                      { label: 'Unlimited', value: null },
+                    ].map((opt) => (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        onClick={() => onUpdateTargetScore(opt.value)}
+                        className={`rounded-xl border py-2 text-xs font-bold ${
+                          game.targetScore === opt.value
+                            ? 'border-teal-600 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600'
+                            : 'border-stone-200 bg-stone-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 border-t border-stone-200 pt-3 dark:border-slate-800">
+                  <button
+                    type="button"
+                    disabled={game.rounds.length === 0}
+                    onClick={() => {
+                      onUndoLastRound();
+                      setShowMenu(false);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-stone-100 disabled:opacity-40 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    <Undo2 className="h-4 w-4 text-slate-400" />
+                    Undo Round {game.rounds.length || ''}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setLatePlayerMode('add')}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-stone-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    <UserPlus className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                    Add Late Player
+                  </button>
+
+                  {game.rounds.length > 0 && !game.finished && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onFinishGame();
+                        setShowMenu(false);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-stone-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                    >
+                      <Flag className="h-4 w-4 text-amber-500" />
+                      End Game & Record Result
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onRematch();
+                      setShowMenu(false);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-stone-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    <RotateCcw className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                    Rematch (Same Players)
+                  </button>
+                </div>
+
+                {game.players.length > 2 && (
+                  <div className="border-t border-stone-200 pt-3 dark:border-slate-800">
+                    <p className="mb-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                      Remove from current game
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {tableOrderPlayers.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => {
+                            onRemovePlayerFromGame(p.id);
+                            setShowMenu(false);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 dark:border-slate-700 dark:text-slate-300 dark:hover:border-rose-800 dark:hover:bg-rose-950/40 dark:hover:text-rose-300"
+                        >
+                          <UserMinus className="h-3 w-3" />
+                          {p.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
