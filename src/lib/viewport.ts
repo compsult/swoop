@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export type ViewportClass = 'phone' | 'tablet-portrait' | 'tablet-landscape' | 'desktop';
 export type Orientation = 'portrait' | 'landscape';
@@ -13,9 +13,11 @@ export interface ViewportProfile {
 }
 
 /**
- * Classifies the detected viewport and selects an adaptive root font percentage
- * so the UI stays legible on phones while fitting cleanly on portrait/landscape
- * tablets and desktops without feeling oversized.
+ * Classifies the detected viewport and selects an adaptive root font percentage.
+ *
+ * IMPORTANT: For portrait phones and portrait tablets, `rootFontPercent` is
+ * derived strictly from `width` (not `height`) so browser address-bar
+ * show/hide during scrolling never resizes the page mid-scroll.
  */
 export function detectViewportProfile(width: number, height: number): ViewportProfile {
   const safeWidth = Math.max(240, Math.round(width || 0));
@@ -43,20 +45,20 @@ export function detectViewportProfile(width: number, height: number): ViewportPr
 
   let rootFontPercent: number;
   if (viewportClass === 'phone') {
-    if (orientation === 'landscape' || safeWidth <= 375 || safeHeight <= 680) {
+    if (orientation === 'landscape' || safeWidth <= 375) {
       rootFontPercent = 87.5; // 14px on a 16px browser default
     } else {
       rootFontPercent = 93.75; // 15px on a 16px browser default
     }
   } else if (viewportClass === 'tablet-portrait') {
-    if (safeWidth < 740 || safeHeight < 960) {
+    if (safeWidth < 740) {
       // Compact 7"-8" portrait tablets (e.g., 600x960, 600x1024)
       rootFontPercent = 87.5; // 14px
-    } else if (safeHeight <= 1120) {
-      // Standard portrait tablets (e.g., 768x1024 iPad)
+    } else if (safeWidth < 820) {
+      // Standard portrait tablets (e.g., 744x1133 iPad Mini, 768x1024 iPad, 800x1280 Galaxy Tab)
       rootFontPercent = 90.625; // 14.5px
     } else {
-      // Larger/taller portrait tablets (e.g., 800x1280, 820x1180, 1024x1366)
+      // Larger portrait tablets (e.g., 820x1180 iPad Air, 834x1194, 1024x1366)
       rootFontPercent = 93.75; // 15px
     }
   } else if (viewportClass === 'tablet-landscape') {
@@ -83,13 +85,32 @@ export function detectViewportProfile(width: number, height: number): ViewportPr
   };
 }
 
+/**
+ * Returns true only when viewport width or orientation genuinely changed.
+ * Height-only changes at the same width (caused by mobile/tablet browser
+ * toolbars hiding or showing during a scroll, or soft keyboard toggling)
+ * are ignored so the UI never jumps mid-scroll.
+ */
+export function shouldResyncViewport(
+  prev: ViewportProfile,
+  nextWidth: number,
+  nextHeight: number
+): boolean {
+  const safeWidth = Math.max(240, Math.round(nextWidth || 0));
+  const safeHeight = Math.max(240, Math.round(nextHeight || 0));
+  const nextOrientation: Orientation = safeHeight >= safeWidth ? 'portrait' : 'landscape';
+
+  if (safeWidth !== prev.width) return true;
+  if (nextOrientation !== prev.orientation) return true;
+  return false;
+}
+
 export function readWindowViewport(): { width: number; height: number } {
   if (typeof window === 'undefined') {
     return { width: 768, height: 1024 };
   }
-  const vv = window.visualViewport;
-  const width = window.innerWidth || document.documentElement.clientWidth || vv?.width || 768;
-  const height = window.innerHeight || document.documentElement.clientHeight || vv?.height || 1024;
+  const width = window.innerWidth || document.documentElement.clientWidth || 768;
+  const height = window.innerHeight || document.documentElement.clientHeight || 1024;
   return { width, height };
 }
 
@@ -110,11 +131,18 @@ export function useViewportProfile(): ViewportProfile {
     return initial;
   });
 
+  const profileRef = useRef<ViewportProfile>(profile);
+  profileRef.current = profile;
+
   useEffect(() => {
-    const sync = () => {
+    const sync = (force = false) => {
       const { width, height } = readWindowViewport();
+      if (!force && !shouldResyncViewport(profileRef.current, width, height)) {
+        return;
+      }
       const next = detectViewportProfile(width, height);
       applyViewportProfile(next);
+      profileRef.current = next;
       setProfile((prev) =>
         prev.width === next.width &&
         prev.height === next.height &&
@@ -125,15 +153,15 @@ export function useViewportProfile(): ViewportProfile {
       );
     };
 
-    sync();
-    window.addEventListener('resize', sync);
-    window.addEventListener('orientationchange', sync);
-    window.visualViewport?.addEventListener('resize', sync);
+    const handleResize = () => sync(false);
+    const handleOrientationChange = () => sync(true);
+
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('orientationchange', handleOrientationChange);
 
     return () => {
-      window.removeEventListener('resize', sync);
-      window.removeEventListener('orientationchange', sync);
-      window.visualViewport?.removeEventListener('resize', sync);
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('orientationchange', handleOrientationChange);
     };
   }, []);
 

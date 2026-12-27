@@ -161,7 +161,7 @@ export function SetupScreen({
   const playersNeededToAdd = Math.max(0, 2 - roster.length);
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col min-[600px]:max-w-2xl">
+    <div className="mx-auto flex min-h-svh w-full max-w-lg flex-col min-[600px]:max-w-2xl">
       {/* Sticky Header */}
       <header className="sticky top-0 z-20 flex items-center justify-between border-b border-stone-200/80 bg-white/90 px-4 py-2.5 backdrop-blur-md sm:px-5 sm:py-3 dark:border-slate-800/80 dark:bg-slate-950/90">
         <div className="flex items-center gap-2.5">

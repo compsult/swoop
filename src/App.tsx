@@ -461,7 +461,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-dvh bg-stone-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div className="min-h-svh bg-stone-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       {screen === 'game' && state.activeGame ? (
         <ScoreboardScreen
           game={state.activeGame}

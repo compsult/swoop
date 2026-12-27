@@ -293,6 +293,36 @@ for (const vp of VIEWPORTS) {
   });
 }
 
+test('keeps root scale stable when tablet browser chrome changes height during scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 920 });
+  await seedStorage(page, SEEDED_GAME_STATE);
+  await page.goto('/');
+
+  const initial = await page.evaluate(() => ({
+    cls: document.documentElement.dataset.viewportClass,
+    fontSize: parseFloat(getComputedStyle(document.documentElement).fontSize),
+  }));
+  expect(initial).toEqual({ cls: 'tablet-portrait', fontSize: 14.5 });
+
+  // Simulate tablet browser address bar collapsing during scroll down (+104px height, same width)
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.waitForTimeout(80);
+  const afterCollapse = await page.evaluate(() => ({
+    cls: document.documentElement.dataset.viewportClass,
+    fontSize: parseFloat(getComputedStyle(document.documentElement).fontSize),
+  }));
+  expect(afterCollapse).toEqual(initial);
+
+  // Simulate tablet browser address bar reappearing during scroll up (-124px height, same width)
+  await page.setViewportSize({ width: 768, height: 900 });
+  await page.waitForTimeout(80);
+  const afterExpand = await page.evaluate(() => ({
+    cls: document.documentElement.dataset.viewportClass,
+    fontSize: parseFloat(getComputedStyle(document.documentElement).fontSize),
+  }));
+  expect(afterExpand).toEqual(initial);
+});
+
 test('dynamically adapts root scale and layout on orientation / resize change', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   await seedStorage(page, SEEDED_GAME_STATE);
