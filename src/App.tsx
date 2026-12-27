@@ -16,11 +16,21 @@ type Screen = 'setup' | 'game';
 export default function App() {
   const [state, setState] = useState<AppState>(() => loadAppState());
   const [screen, setScreen] = useState<Screen>(() => (state.activeGame ? 'game' : 'setup'));
+  const [showWelcome, setShowWelcome] = useState(
+    () => !state.hasSeenWelcome && state.roster.length === 0 && !state.activeGame
+  );
   const [showHistory, setShowHistory] = useState(false);
   const [deletedPlayerUndo, setDeletedPlayerUndo] = useState<{
     player: RosterPlayer;
     wasSelected: boolean;
   } | null>(null);
+
+  // Mark welcome as seen after first site load so it never reappears on subsequent visits
+  useEffect(() => {
+    if (!state.hasSeenWelcome) {
+      setState((prev) => (prev.hasSeenWelcome ? prev : { ...prev, hasSeenWelcome: true }));
+    }
+  }, [state.hasSeenWelcome]);
 
   // Persist every state change to localStorage
   useEffect(() => {
@@ -476,6 +486,8 @@ export default function App() {
           historyCount={state.history.length}
           theme={state.theme}
           isDark={isDark}
+          showWelcome={showWelcome}
+          onDismissWelcome={() => setShowWelcome(false)}
           onAddPlayer={handleAddPlayer}
           onToggleSelect={handleToggleSelect}
           onMoveSelected={handleMoveSelected}
@@ -495,7 +507,7 @@ export default function App() {
 
       {/* Undo Deleted Player Toast */}
       {deletedPlayerUndo && (
-        <div className="fixed right-4 bottom-24 left-4 z-50 mx-auto flex max-w-sm items-center justify-between rounded-2xl bg-slate-900 px-4 py-3 text-sm text-white shadow-xl dark:bg-slate-800">
+        <div className="fixed right-4 bottom-24 left-4 z-50 mx-auto flex max-w-sm items-center justify-between rounded-2xl bg-slate-900 px-4 py-3 text-base text-white shadow-xl dark:bg-slate-800">
           <span>Removed {deletedPlayerUndo.player.name}</span>
           <button
             type="button"

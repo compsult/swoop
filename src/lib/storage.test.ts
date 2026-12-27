@@ -33,26 +33,46 @@ describe('localStorage persistence', () => {
     });
   });
 
-  it('returns default state with 300 target score when empty', () => {
+  it('returns default state with 300 target score and unseen welcome when empty', () => {
     const loaded = loadAppState();
     expect(loaded.preferredTargetScore).toBe(DEFAULT_TARGET_SCORE);
     expect(loaded.roster).toEqual([]);
     expect(loaded.activeGame).toBeNull();
+    expect(loaded.hasSeenWelcome).toBe(false);
   });
 
-  it('persists and reloads saved player roster and active selection', () => {
+  it('persists and reloads saved player roster, selection, and welcome flag', () => {
     const state = createInitialState();
     state.roster = [
       { id: '1', name: 'Alex', color: '#0d9488', gamesPlayed: 2, lastPlayedAt: 100 },
       { id: '2', name: 'Sam', color: '#2563eb', gamesPlayed: 2, lastPlayedAt: 100 },
     ];
     state.selectedPlayerIds = ['1', '2'];
+    state.hasSeenWelcome = true;
 
     saveAppState(state);
     const reloaded = loadAppState();
     expect(reloaded.roster).toHaveLength(2);
     expect(reloaded.roster[0].name).toBe('Alex');
     expect(reloaded.selectedPlayerIds).toEqual(['1', '2']);
+    expect(reloaded.hasSeenWelcome).toBe(true);
+  });
+
+  it('marks legacy saved state with existing players as having seen welcome', () => {
+    window.localStorage.setItem(
+      'swoop_scorekeeper_v1',
+      JSON.stringify({
+        version: 1,
+        roster: [{ id: '1', name: 'Alex', color: '#0d9488', gamesPlayed: 1, lastPlayedAt: 100 }],
+        selectedPlayerIds: ['1'],
+        preferredTargetScore: 300,
+        activeGame: null,
+        history: [],
+        theme: 'system',
+      })
+    );
+    const loaded = loadAppState();
+    expect(loaded.hasSeenWelcome).toBe(true);
   });
 
   it('recovers safely from corrupted JSON in storage', () => {
@@ -60,5 +80,6 @@ describe('localStorage persistence', () => {
     const loaded = loadAppState();
     expect(loaded.version).toBe(1);
     expect(loaded.preferredTargetScore).toBe(300);
+    expect(loaded.hasSeenWelcome).toBe(false);
   });
 });

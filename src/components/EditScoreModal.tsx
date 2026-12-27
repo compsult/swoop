@@ -60,10 +60,10 @@ export function EditScoreModal({
           <div className="flex items-center gap-2.5">
             <PlayerAvatar name={player.name} color={player.color} size="sm" />
             <div>
-              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
                 Edit Round {roundNumber}
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{player.name}</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">{player.name}</p>
             </div>
           </div>
           <button
@@ -97,7 +97,7 @@ export function EditScoreModal({
                 placeholder="Type to filter or pick score"
                 columns={5}
                 width="100%"
-                popupWidth="264px"
+                popupWidth="288px"
                 filterMode="prefix-first"
                 allowCustomNumeric
                 fixedPopup
@@ -120,18 +120,18 @@ export function EditScoreModal({
           <button
             type="button"
             onClick={handleToggleWentOut}
-            className={`flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition ${
+            className={`flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-3 text-base font-medium transition ${
               wentOut
                 ? 'border-emerald-500 bg-emerald-50 text-emerald-800 dark:border-emerald-500/60 dark:bg-emerald-950/60 dark:text-emerald-200'
                 : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:bg-slate-800'
             }`}
           >
-            <Sparkles className="h-4 w-4" />
+            <Sparkles className="h-5 w-5" />
             {wentOut ? 'Went out this round (0 ★)' : 'Mark as went out (0 ★)'}
           </button>
 
           <div>
-            <p className="mb-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+            <p className="mb-1.5 text-sm font-medium text-slate-500 dark:text-slate-400">
               Or add Swoop cards
             </p>
             <div className="grid grid-cols-3 gap-2">
@@ -147,10 +147,10 @@ export function EditScoreModal({
                     key={card.value}
                     type="button"
                     onClick={() => handleAddCard(card.value)}
-                    className={`flex flex-col items-center rounded-xl border py-2 transition active:scale-95 ${toneClass}`}
+                    className={`flex flex-col items-center rounded-xl border py-2.5 transition active:scale-95 ${toneClass}`}
                   >
-                    <span className="tabular-nums text-base font-bold">{card.label}</span>
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <span className="tabular-nums text-lg font-bold">{card.label}</span>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">
                       {card.subtitle}
                     </span>
                   </button>
@@ -163,13 +163,13 @@ export function EditScoreModal({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="flex-1 rounded-xl border border-slate-200 py-3 text-base font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="flex-1 rounded-xl bg-teal-700 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-teal-800 active:scale-[0.99] dark:bg-teal-600 dark:hover:bg-teal-500"
+              className="flex-1 rounded-xl bg-teal-700 py-3 text-base font-semibold text-white shadow-sm hover:bg-teal-800 active:scale-[0.99] dark:bg-teal-600 dark:hover:bg-teal-500"
             >
               Save Change
             </button>

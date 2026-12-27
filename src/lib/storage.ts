@@ -12,6 +12,7 @@ export function createInitialState(): AppState {
     activeGame: null,
     history: [],
     theme: 'system',
+    hasSeenWelcome: false,
   };
 }
 
@@ -23,9 +24,15 @@ export function loadAppState(): AppState {
     if (!parsed || typeof parsed !== 'object') return createInitialState();
 
     const base = createInitialState();
+    const roster = Array.isArray(parsed.roster) ? parsed.roster : base.roster;
+    const activeGame =
+      parsed.activeGame && typeof parsed.activeGame === 'object' ? parsed.activeGame : null;
+    const history = Array.isArray(parsed.history) ? parsed.history.slice(0, 30) : [];
+    const hasExistingActivity = roster.length > 0 || activeGame !== null || history.length > 0;
+
     return {
       version: 1,
-      roster: Array.isArray(parsed.roster) ? parsed.roster : base.roster,
+      roster,
       selectedPlayerIds: Array.isArray(parsed.selectedPlayerIds)
         ? parsed.selectedPlayerIds
         : base.selectedPlayerIds,
@@ -34,12 +41,14 @@ export function loadAppState(): AppState {
         (typeof parsed.preferredTargetScore === 'number' && parsed.preferredTargetScore > 0)
           ? parsed.preferredTargetScore
           : DEFAULT_TARGET_SCORE,
-      activeGame: parsed.activeGame && typeof parsed.activeGame === 'object' ? parsed.activeGame : null,
-      history: Array.isArray(parsed.history) ? parsed.history.slice(0, 30) : [],
+      activeGame,
+      history,
       theme:
         parsed.theme === 'light' || parsed.theme === 'dark' || parsed.theme === 'system'
           ? parsed.theme
           : 'system',
+      hasSeenWelcome:
+        typeof parsed.hasSeenWelcome === 'boolean' ? parsed.hasSeenWelcome : hasExistingActivity,
     };
   } catch {
     return createInitialState();

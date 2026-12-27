@@ -20,8 +20,8 @@ export function HistoryModal({ history, onClearHistory, onClose }: HistoryModalP
       >
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
           <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">Past Games</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Past Games</h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               Saved locally in this browser
             </p>
           </div>
@@ -37,7 +37,7 @@ export function HistoryModal({ history, onClearHistory, onClose }: HistoryModalP
 
         <div className="flex-1 space-y-3 overflow-y-auto p-4">
           {history.length === 0 ? (
-            <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+            <div className="py-10 text-center text-base text-slate-500 dark:text-slate-400">
               No completed games yet. Finish a game to see it recorded here.
             </div>
           ) : (
@@ -53,20 +53,20 @@ export function HistoryModal({ history, onClearHistory, onClose }: HistoryModalP
                   key={game.id}
                   className="rounded-xl border border-slate-200 bg-stone-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/50"
                 >
-                  <div className="mb-2.5 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                  <div className="mb-2.5 flex items-center justify-between text-sm text-slate-500 dark:text-slate-400">
                     <span>{dateLabel}</span>
                     <span>
                       {game.roundCount} {game.roundCount === 1 ? 'round' : 'rounds'}
                       {game.targetScore ? ` · Goal ${game.targetScore}` : ' · Unlimited'}
                     </span>
                   </div>
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     {game.standings.map((s) => (
-                      <div key={s.playerId} className="flex items-center justify-between text-sm">
+                      <div key={s.playerId} className="flex items-center justify-between text-base">
                         <div className="flex items-center gap-2">
-                          <span className="tabular-nums w-5 text-xs font-semibold text-slate-400">
+                          <span className="tabular-nums w-6 text-sm font-semibold text-slate-400">
                             {s.rank === 1 ? (
-                              <Trophy className="h-3.5 w-3.5 text-amber-500" />
+                              <Trophy className="h-4 w-4 text-amber-500" />
                             ) : (
                               `${s.rank}.`
                             )}
@@ -99,9 +99,9 @@ export function HistoryModal({ history, onClearHistory, onClose }: HistoryModalP
             <button
               type="button"
               onClick={onClearHistory}
-              className="flex w-full items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+              className="flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash2 className="h-4 w-4" />
               Clear Past Games
             </button>
           </div>

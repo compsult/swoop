@@ -61,6 +61,7 @@ export interface AppState {
   activeGame: ActiveGame | null;
   history: CompletedGame[];
   theme: ThemePreference;
+  hasSeenWelcome: boolean;
 }
 
 export interface PlayerStanding {

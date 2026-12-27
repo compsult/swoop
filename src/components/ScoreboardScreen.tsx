@@ -117,47 +117,47 @@ export function ScoreboardScreen({
   return (
     <div className="mx-auto flex min-h-dvh max-w-lg flex-col">
       {/* Sticky Header */}
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-stone-200/80 bg-white/90 px-3 py-3 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/90">
-        <div className="flex items-center gap-2">
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-stone-200/80 bg-white/90 px-3 py-3 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/90">
+        <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
             onClick={onGoToSetup}
             aria-label="Back to setup"
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-stone-200 bg-white text-slate-700 shadow-2xs hover:bg-stone-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-stone-200 bg-white text-slate-700 shadow-2xs hover:bg-stone-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-5 w-5" />
           </button>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <h1 className="text-sm font-bold text-slate-900 dark:text-white">
-                {game.rounds.length === 0 ? 'New Game' : `After Round ${game.rounds.length}`}
-              </h1>
-              <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-800 dark:bg-violet-950 dark:text-violet-300">
+          <div className="min-w-0">
+            <h1 className="truncate text-base font-bold text-slate-900 dark:text-white">
+              {game.rounds.length === 0 ? 'New Game' : `After Round ${game.rounds.length}`}
+            </h1>
+            <div className="mt-0.5 flex items-center gap-1.5">
+              <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-800 dark:bg-violet-950 dark:text-violet-300">
                 {game.targetScore ? `Goal ${game.targetScore}` : 'Unlimited'}
               </span>
+              <span className="truncate text-xs text-slate-500 dark:text-slate-400">
+                Low wins
+              </span>
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Lowest total wins
-            </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={() => setSortMode((m) => (m === 'rank' ? 'table' : 'rank'))}
-            className="inline-flex h-9 items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50/80 px-2.5 text-xs font-semibold text-indigo-800 shadow-2xs hover:bg-indigo-100 dark:border-indigo-800/70 dark:bg-indigo-950/60 dark:text-indigo-200 dark:hover:bg-indigo-950"
+            className="inline-flex h-10 items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50/80 px-2.5 text-sm font-semibold text-indigo-800 shadow-2xs hover:bg-indigo-100 dark:border-indigo-800/70 dark:bg-indigo-950/60 dark:text-indigo-200 dark:hover:bg-indigo-950"
           >
-            <ArrowUpDown className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+            <ArrowUpDown className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
             {sortMode === 'rank' ? 'Rank' : 'Table'}
           </button>
           <button
             type="button"
             onClick={onToggleTheme}
             aria-label={isDark ? 'Light mode' : 'Dark mode'}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-stone-200 bg-white text-slate-600 shadow-2xs hover:bg-stone-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-slate-600 shadow-2xs hover:bg-stone-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
           >
-            {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
           </button>
           <button
             type="button"
@@ -172,9 +172,9 @@ export function ScoreboardScreen({
               setShowMenu(true);
             }}
             aria-label="Game menu"
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-stone-200 bg-white text-slate-700 shadow-2xs hover:bg-stone-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-slate-700 shadow-2xs hover:bg-stone-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
-            <MoreHorizontal className="h-4 w-4" />
+            <MoreHorizontal className="h-5 w-5" />
           </button>
         </div>
       </header>
@@ -189,17 +189,17 @@ export function ScoreboardScreen({
                 <Trophy className="h-6 w-6" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                <p className="text-sm font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
                   {targetHit && game.targetScore
                     ? `${game.targetScore}-Point Limit Reached`
                     : 'Final Standings'}
                 </p>
-                <h2 className="mt-0.5 text-lg font-extrabold text-slate-900 dark:text-white">
+                <h2 className="mt-0.5 text-xl font-extrabold text-slate-900 dark:text-white">
                   {winners.length > 1
                     ? `Tie! ${winners.map((w) => w.player.name).join(' & ')}`
                     : `${winners[0]?.player.name} wins!`}
                 </h2>
-                <p className="tabular-nums text-xs font-medium text-slate-600 dark:text-slate-300">
+                <p className="tabular-nums text-sm font-medium text-slate-600 dark:text-slate-300">
                   Winning score: {winners[0]?.total ?? 0} pts across {game.rounds.length}{' '}
                   {game.rounds.length === 1 ? 'round' : 'rounds'}
                 </p>
@@ -210,16 +210,16 @@ export function ScoreboardScreen({
               <button
                 type="button"
                 onClick={onRematch}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3 py-2.5 text-sm font-bold text-white shadow-xs hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
+                <RotateCcw className="h-4 w-4" />
                 Play Again
               </button>
               {!game.finished && (
                 <button
                   type="button"
                   onClick={onKeepPlaying}
-                  className="rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                  className="rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm font-bold text-slate-700 hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                 >
                   Keep Playing
                 </button>
@@ -227,7 +227,7 @@ export function ScoreboardScreen({
               <button
                 type="button"
                 onClick={onGoToSetup}
-                className="rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                className="rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm font-bold text-slate-700 hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               >
                 New Setup
               </button>
@@ -238,10 +238,10 @@ export function ScoreboardScreen({
         {/* Standings / Running Tally Cards */}
         <section className="space-y-2">
           <div className="flex items-center justify-between">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Running Tally
             </h2>
-            <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+            <span className="text-xs font-medium text-slate-400 dark:text-slate-500">
               {sortMode === 'rank' ? 'Sorted by lowest score' : 'Sorted by table order'}
             </span>
           </div>
@@ -276,9 +276,9 @@ export function ScoreboardScreen({
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <div className="tabular-nums flex w-6 shrink-0 items-center justify-center text-sm font-bold text-slate-600 dark:text-slate-300">
+                      <div className="tabular-nums flex w-6 shrink-0 items-center justify-center text-base font-bold text-slate-600 dark:text-slate-300">
                         {entry.isLeader ? (
-                          <Trophy className="h-4 w-4 text-amber-500" />
+                          <Trophy className="h-5 w-5 text-amber-500" />
                         ) : (
                           `${entry.rank}`
                         )}
@@ -286,16 +286,16 @@ export function ScoreboardScreen({
                       <PlayerAvatar name={entry.player.name} color={entry.player.color} size="sm" />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                          <p className="truncate text-base font-bold text-slate-900 dark:text-white">
                             {entry.player.name}
                           </p>
                           {entry.isBusted && game.targetScore && (
-                            <span className="rounded-md bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                            <span className="rounded-md bg-rose-600 px-1.5 py-0.5 text-xs font-bold text-white">
                               {game.targetScore}+
                             </span>
                           )}
                         </div>
-                        <div className="flex items-center gap-2 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                        <div className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
                           <span>Seat {entry.player.seatIndex + 1}</span>
                           {entry.player.startingScore > 0 && (
                             <span>· Started +{entry.player.startingScore}</span>
@@ -307,7 +307,7 @@ export function ScoreboardScreen({
                     <div className="flex items-center gap-2.5">
                       {entry.lastRoundScore !== null && (
                         <span
-                          className={`tabular-nums rounded-lg px-2 py-0.5 text-xs font-bold ${
+                          className={`tabular-nums rounded-lg px-2 py-0.5 text-sm font-bold ${
                             entry.lastRoundWentOut
                               ? 'bg-emerald-600 text-white shadow-2xs dark:bg-emerald-500 dark:text-slate-950'
                               : entry.lastRoundScore >= 50
@@ -318,7 +318,7 @@ export function ScoreboardScreen({
                           {entry.lastRoundWentOut ? '0 ★' : `+${entry.lastRoundScore}`}
                         </span>
                       )}
-                      <span className="tabular-nums min-w-[44px] text-right text-2xl font-extrabold text-slate-900 dark:text-white">
+                      <span className="tabular-nums min-w-[48px] text-right text-3xl font-extrabold text-slate-900 dark:text-white">
                         {entry.total}
                       </span>
                     </div>
@@ -344,11 +344,11 @@ export function ScoreboardScreen({
         {/* Round-by-Round History Table */}
         <section>
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Round History
             </h2>
             {game.rounds.length > 0 && (
-              <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+              <span className="text-xs font-medium text-slate-400 dark:text-slate-500">
                 Tap any score to edit
               </span>
             )}
@@ -357,27 +357,27 @@ export function ScoreboardScreen({
           {game.rounds.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-stone-300 bg-white/70 px-5 py-8 text-center dark:border-slate-800 dark:bg-slate-900/50">
               <Sparkles className="mx-auto mb-2 h-6 w-6 text-teal-600 dark:text-teal-400" />
-              <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+              <p className="text-base font-semibold text-slate-800 dark:text-slate-200">
                 Ready for Round 1
               </p>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                 Tap <strong>+ Score Round 1</strong> below when the first hand wraps up.
               </p>
             </div>
           ) : (
             <div className="overflow-hidden rounded-2xl border border-indigo-200/80 bg-white shadow-2xs dark:border-indigo-900/50 dark:bg-slate-900">
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-sm">
+                <table className="w-full border-collapse text-base">
                   <thead>
-                    <tr className="border-b border-indigo-200/80 bg-indigo-50/80 text-xs font-bold text-indigo-900 dark:border-indigo-900/60 dark:bg-indigo-950/50 dark:text-indigo-200">
+                    <tr className="border-b border-indigo-200/80 bg-indigo-50/80 text-sm font-bold text-indigo-900 dark:border-indigo-900/60 dark:bg-indigo-950/50 dark:text-indigo-200">
                       <th className="sticky left-0 z-10 bg-indigo-50 px-3 py-2.5 text-left dark:bg-indigo-950">
                         Rd
                       </th>
                       {tableOrderPlayers.map((p) => (
-                        <th key={p.id} className="min-w-[68px] px-2.5 py-2.5 text-right">
-                          <span className="inline-flex max-w-[74px] items-center justify-end gap-1 truncate">
+                        <th key={p.id} className="min-w-[74px] px-2.5 py-2.5 text-right">
+                          <span className="inline-flex max-w-[88px] items-center justify-end gap-1 truncate">
                             <span
-                              className="h-2 w-2 shrink-0 rounded-full"
+                              className="h-2.5 w-2.5 shrink-0 rounded-full"
                               style={{ backgroundColor: p.color }}
                             />
                             <span className="truncate">{p.name}</span>
@@ -389,7 +389,7 @@ export function ScoreboardScreen({
                   <tbody className="divide-y divide-stone-100 dark:divide-slate-800/80">
                     {game.rounds.map((round) => (
                       <tr key={round.id} className="hover:bg-stone-50/70 dark:hover:bg-slate-800/30">
-                        <td className="tabular-nums sticky left-0 z-10 bg-white px-3 py-2 text-xs font-bold text-slate-400 dark:bg-slate-900 dark:text-slate-500">
+                        <td className="tabular-nums sticky left-0 z-10 bg-white px-3 py-2 text-sm font-bold text-slate-400 dark:bg-slate-900 dark:text-slate-500">
                           {round.roundNumber}
                         </td>
                         {tableOrderPlayers.map((p) => {
@@ -400,7 +400,7 @@ export function ScoreboardScreen({
                             return (
                               <td
                                 key={p.id}
-                                className="px-2.5 py-2 text-right text-xs text-slate-300 dark:text-slate-700"
+                                className="px-2.5 py-2 text-right text-sm text-slate-300 dark:text-slate-700"
                               >
                                 —
                               </td>
@@ -420,7 +420,7 @@ export function ScoreboardScreen({
                                     wentOut,
                                   })
                                 }
-                                className={`tabular-nums inline-flex w-full items-center justify-end rounded-lg px-2 py-1.5 text-sm font-semibold transition hover:bg-teal-50 hover:text-teal-800 active:scale-95 dark:hover:bg-teal-950/60 dark:hover:text-teal-200 ${
+                                className={`tabular-nums inline-flex w-full items-center justify-end rounded-lg px-2 py-2 text-base font-semibold transition hover:bg-teal-50 hover:text-teal-800 active:scale-95 dark:hover:bg-teal-950/60 dark:hover:text-teal-200 ${
                                   wentOut
                                     ? 'text-emerald-700 dark:text-emerald-400'
                                     : 'text-slate-800 dark:text-slate-200'
@@ -436,7 +436,7 @@ export function ScoreboardScreen({
                   </tbody>
                   <tfoot>
                     <tr className="border-t-2 border-indigo-200 bg-indigo-50/70 font-bold dark:border-indigo-900/70 dark:bg-indigo-950/40">
-                      <td className="sticky left-0 z-10 bg-indigo-50 px-3 py-2.5 text-xs uppercase tracking-wider text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
+                      <td className="sticky left-0 z-10 bg-indigo-50 px-3 py-2.5 text-sm uppercase tracking-wider text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
                         Tot
                       </td>
                       {tableOrderPlayers.map((p) => {
@@ -444,7 +444,7 @@ export function ScoreboardScreen({
                         return (
                           <td
                             key={p.id}
-                            className={`tabular-nums px-2.5 py-2.5 text-right text-sm font-extrabold ${
+                            className={`tabular-nums px-2.5 py-2.5 text-right text-base font-extrabold ${
                               s?.isBusted
                                 ? 'text-rose-600 dark:text-rose-400'
                                 : s?.isLeader
@@ -471,7 +471,7 @@ export function ScoreboardScreen({
           <button
             type="button"
             onClick={() => setShowRoundSheet(true)}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3.5 text-base font-bold text-white shadow-md transition hover:bg-emerald-700 active:scale-[0.99] dark:bg-emerald-600 dark:hover:bg-emerald-500"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3.5 text-lg font-bold text-white shadow-md transition hover:bg-emerald-700 active:scale-[0.99] dark:bg-emerald-600 dark:hover:bg-emerald-500"
           >
             <Plus className="h-5 w-5" />
             Score Round {nextRoundNum}
@@ -518,7 +518,7 @@ export function ScoreboardScreen({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">Game Options</h2>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Game Options</h2>
               <button
                 type="button"
                 onClick={() => setShowMenu(false)}
@@ -532,27 +532,27 @@ export function ScoreboardScreen({
             {latePlayerMode === 'add' ? (
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
                     Add Late Player
                   </h3>
                   <button
                     type="button"
                     onClick={() => setLatePlayerMode('none')}
-                    className="text-xs font-semibold text-teal-700 dark:text-teal-400"
+                    className="text-sm font-semibold text-teal-700 dark:text-teal-400"
                   >
                     Back
                   </button>
                 </div>
 
                 <div>
-                  <p className="mb-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <p className="mb-1.5 text-sm font-semibold text-slate-500 dark:text-slate-400">
                     Starting score
                   </p>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => setLateStartMode('highest')}
-                      className={`rounded-xl border px-3 py-2 text-xs font-bold ${
+                      className={`rounded-xl border px-3 py-2.5 text-sm font-bold ${
                         lateStartMode === 'highest'
                           ? 'border-teal-600 bg-teal-50 text-teal-800 dark:border-teal-400 dark:bg-teal-950/60 dark:text-teal-200'
                           : 'border-stone-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'
@@ -563,7 +563,7 @@ export function ScoreboardScreen({
                     <button
                       type="button"
                       onClick={() => setLateStartMode('zero')}
-                      className={`rounded-xl border px-3 py-2 text-xs font-bold ${
+                      className={`rounded-xl border px-3 py-2.5 text-sm font-bold ${
                         lateStartMode === 'zero'
                           ? 'border-teal-600 bg-teal-50 text-teal-800 dark:border-teal-400 dark:bg-teal-950/60 dark:text-teal-200'
                           : 'border-stone-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'
@@ -576,7 +576,7 @@ export function ScoreboardScreen({
 
                 {availableRosterPlayers.length > 0 && (
                   <div>
-                    <p className="mb-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    <p className="mb-1.5 text-sm font-semibold text-slate-500 dark:text-slate-400">
                       From saved roster
                     </p>
                     <div className="flex flex-wrap gap-1.5">
@@ -591,7 +591,7 @@ export function ScoreboardScreen({
                             );
                             setShowMenu(false);
                           }}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:border-teal-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm font-semibold text-slate-800 hover:border-teal-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                         >
                           <PlayerAvatar name={rp.name} color={rp.color} size="xs" />
                           {rp.name}
@@ -620,12 +620,12 @@ export function ScoreboardScreen({
                     onChange={(e) => setLateNewName(e.target.value)}
                     placeholder="Or type new player name..."
                     maxLength={24}
-                    className="flex-1 rounded-xl border border-stone-300 bg-stone-50 px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    className="flex-1 rounded-xl border border-stone-300 bg-stone-50 px-3 py-2.5 text-base text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                   />
                   <button
                     type="submit"
                     disabled={!lateNewName.trim()}
-                    className="rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-bold text-white disabled:opacity-40 dark:bg-teal-600"
+                    className="rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-40 dark:bg-teal-600"
                   >
                     Add
                   </button>
@@ -635,7 +635,7 @@ export function ScoreboardScreen({
               <div className="space-y-3">
                 {/* Target score switcher */}
                 <div>
-                  <p className="mb-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <p className="mb-1.5 text-sm font-semibold text-slate-500 dark:text-slate-400">
                     Target score
                   </p>
                   <div className="grid grid-cols-3 gap-2">
@@ -652,7 +652,7 @@ export function ScoreboardScreen({
                             setShowCustomGoal(false);
                             onUpdateTargetScore(opt.value);
                           }}
-                          className={`rounded-xl border py-2 text-xs font-bold transition ${
+                          className={`rounded-xl border py-2.5 text-sm font-bold transition ${
                             active
                               ? 'border-violet-600 bg-violet-600 text-white dark:border-violet-500 dark:bg-violet-600'
                               : 'border-violet-200/80 bg-violet-50/60 text-slate-700 hover:bg-violet-100/70 dark:border-violet-900/60 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-violet-950/50'
@@ -669,7 +669,7 @@ export function ScoreboardScreen({
                         const parsed = parseInt(customGoalInput, 10);
                         if (parsed >= 10) onUpdateTargetScore(parsed);
                       }}
-                      className={`rounded-xl border py-2 text-xs font-bold transition ${
+                      className={`rounded-xl border py-2.5 text-sm font-bold transition ${
                         showCustomGoal ||
                         (game.targetScore !== null &&
                           game.targetScore !== 300 &&
@@ -687,7 +687,7 @@ export function ScoreboardScreen({
                       game.targetScore !== 300 &&
                       game.targetScore !== 500)) && (
                     <div className="mt-2.5 flex items-center gap-2">
-                      <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                      <span className="text-sm font-medium text-slate-600 dark:text-slate-300">
                         End score:
                       </span>
                       <QuickpickSelector
@@ -707,14 +707,14 @@ export function ScoreboardScreen({
                         }}
                         placeholder="End score"
                         columns={5}
-                        width="124px"
-                        popupWidth="264px"
+                        width="132px"
+                        popupWidth="288px"
                         filterMode="prefix-first"
                         allowCustomNumeric
                         fixedPopup
                         inputMode="numeric"
                       />
-                      <span className="text-xs text-slate-500 dark:text-slate-400">pts</span>
+                      <span className="text-sm text-slate-500 dark:text-slate-400">pts</span>
                     </div>
                   )}
                 </div>
@@ -727,18 +727,18 @@ export function ScoreboardScreen({
                       onUndoLastRound();
                       setShowMenu(false);
                     }}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-stone-100 disabled:opacity-40 dark:text-slate-200 dark:hover:bg-slate-800"
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-base font-semibold text-slate-700 hover:bg-stone-100 disabled:opacity-40 dark:text-slate-200 dark:hover:bg-slate-800"
                   >
-                    <Undo2 className="h-4 w-4 text-slate-400" />
+                    <Undo2 className="h-5 w-5 text-slate-400" />
                     Undo Round {game.rounds.length || ''}
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setLatePlayerMode('add')}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-stone-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-base font-semibold text-slate-700 hover:bg-stone-100 dark:text-slate-200 dark:hover:bg-slate-800"
                   >
-                    <UserPlus className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                    <UserPlus className="h-5 w-5 text-teal-600 dark:text-teal-400" />
                     Add Late Player
                   </button>
 
@@ -749,9 +749,9 @@ export function ScoreboardScreen({
                         onFinishGame();
                         setShowMenu(false);
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-stone-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-base font-semibold text-slate-700 hover:bg-stone-100 dark:text-slate-200 dark:hover:bg-slate-800"
                     >
-                      <Flag className="h-4 w-4 text-amber-500" />
+                      <Flag className="h-5 w-5 text-amber-500" />
                       End Game & Record Result
                     </button>
                   )}
@@ -762,16 +762,16 @@ export function ScoreboardScreen({
                       onRematch();
                       setShowMenu(false);
                     }}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-stone-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-base font-semibold text-slate-700 hover:bg-stone-100 dark:text-slate-200 dark:hover:bg-slate-800"
                   >
-                    <RotateCcw className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                    <RotateCcw className="h-5 w-5 text-teal-600 dark:text-teal-400" />
                     Rematch (Same Players)
                   </button>
                 </div>
 
                 {game.players.length > 2 && (
                   <div className="border-t border-stone-200 pt-3 dark:border-slate-800">
-                    <p className="mb-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    <p className="mb-1.5 text-sm font-semibold text-slate-500 dark:text-slate-400">
                       Remove from current game
                     </p>
                     <div className="flex flex-wrap gap-1.5">
@@ -783,9 +783,9 @@ export function ScoreboardScreen({
                             onRemovePlayerFromGame(p.id);
                             setShowMenu(false);
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 dark:border-slate-700 dark:text-slate-300 dark:hover:border-rose-800 dark:hover:bg-rose-950/40 dark:hover:text-rose-300"
+                          className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-3 py-1.5 text-sm font-medium text-slate-600 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 dark:border-slate-700 dark:text-slate-300 dark:hover:border-rose-800 dark:hover:bg-rose-950/40 dark:hover:text-rose-300"
                         >
-                          <UserMinus className="h-3 w-3" />
+                          <UserMinus className="h-3.5 w-3.5" />
                           {p.name}
                         </button>
                       ))}

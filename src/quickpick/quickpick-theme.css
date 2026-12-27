@@ -10,7 +10,7 @@
   border-radius: 11px;
   padding: 2px 8px 2px 10px;
   align-items: center;
-  min-height: 38px;
+  min-height: 44px;
   gap: 4px;
 }
 
@@ -29,17 +29,17 @@
 .swoop-qp .time-selector-input {
   border-bottom: none;
   padding: 2px 0;
-  font-size: 16px; /* Prevents iOS Safari zoom on focus */
+  font-size: 18px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: #0f172a;
-  min-height: 30px;
+  min-height: 34px;
 }
 
 .swoop-qp .time-selector-input::placeholder {
   color: #94a3b8;
   font-weight: 500;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .swoop-qp .clear-btn {
@@ -132,15 +132,15 @@
   background: transparent !important;
 }
 
-/* Compact, crisp, touch-friendly score cells */
+/* Crisp, touch-friendly score cells sized for easy reading */
 .swoop-qp.time-grid-popup .time-slot,
 .swoop-qp .time-grid-popup .time-slot {
   font-variant-numeric: tabular-nums;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1;
-  padding: 4px 2px;
-  min-height: 30px;
+  padding: 6px 2px;
+  min-height: 38px;
   min-width: 0;
   margin: 0;
   border-radius: 8px;
@@ -181,9 +181,9 @@
 .swoop-qp .qp-custom-action {
   display: block;
   width: 100%;
-  padding: 8px 12px;
+  padding: 10px 12px;
   text-align: center;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
   color: #0f766e;
   background: #f0fdfa;
@@ -197,30 +197,30 @@
   background: #ccfbf1;
 }
 
-/* Mobile-friendly compact sizing (overrides bulky defaults from TimeSlotGrid.css) */
+/* Mobile-friendly sizing with larger touch targets */
 @media (max-width: 480px) {
   .swoop-qp .time-selector-trigger {
     padding: 2px 8px 2px 10px;
-    min-height: 38px;
+    min-height: 44px;
   }
 
   .swoop-qp .time-selector-input {
     padding: 2px 0;
-    min-height: 32px;
-    font-size: 16px;
+    min-height: 34px;
+    font-size: 18px;
   }
 
   .swoop-qp.time-grid-popup .time-slot,
   .swoop-qp .time-grid-popup .time-slot {
-    font-size: 14px;
-    padding: 5px 2px;
-    min-height: 36px;
+    font-size: 17px;
+    padding: 6px 2px;
+    min-height: 42px;
     min-width: 0;
   }
 
   .swoop-qp.time-grid-popup .grid-body,
   .swoop-qp .time-grid-popup .grid-body {
-    max-height: 248px;
+    max-height: 268px;
   }
 }
 
