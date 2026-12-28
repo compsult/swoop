@@ -1,2 +1,2 @@
-export { default as QuickpickSelector } from './AppointmentTimeSelector';
-export type { AppointmentTimeSelectorProps, QuickpickOption } from './AppointmentTimeSelector';
+export { default as QuickpickSelector } from './QuickpickSelector';
+export type { QuickpickOption, QuickpickSelectorProps } from './QuickpickSelector';

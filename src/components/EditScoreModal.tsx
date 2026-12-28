@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { RotateCcw, Sparkles, X } from 'lucide-react';
 import { SWOOP_CARDS } from '../lib/scoring';
 import { SWOOP_SCORE_ITEMS } from '../lib/swoopOptions';
@@ -26,11 +26,19 @@ export function EditScoreModal({
   const [rawValue, setRawValue] = useState(String(initialScore));
   const [wentOut, setWentOut] = useState(initialWentOut);
 
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   const numericScore = Math.max(0, parseInt(rawValue || '0', 10) || 0);
 
   const handleAddCard = (pts: number) => {
     setWentOut(false);
-    setRawValue(String(numericScore + pts));
+    setRawValue(String(Math.min(9999, numericScore + pts)));
   };
 
   const handleToggleWentOut = () => {
@@ -50,6 +58,9 @@ export function EditScoreModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-3 backdrop-blur-xs sm:items-center"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Edit Round ${roundNumber} for ${player.name}`}
       onClick={onClose}
     >
       <div

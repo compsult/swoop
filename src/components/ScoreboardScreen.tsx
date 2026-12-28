@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpDown,
@@ -15,7 +15,7 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import { computeStandings, hexToRgba, isTargetReached } from '../lib/scoring';
+import { computeStandings, hexToRgba } from '../lib/scoring';
 import { TARGET_SCORE_ITEMS } from '../lib/swoopOptions';
 import { QuickpickSelector } from '../quickpick';
 import { EditScoreModal } from './EditScoreModal';
@@ -81,8 +81,24 @@ export function ScoreboardScreen({
       ? String(game.targetScore)
       : '250'
   );
+  const [customGoalError, setCustomGoalError] = useState<string | null>(null);
+  const [confirmRemovePlayerId, setConfirmRemovePlayerId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!showMenu) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowMenu(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showMenu]);
 
   const standings = useMemo(() => computeStandings(game), [game]);
+
+  const standingsById = useMemo(
+    () => new Map(standings.map((s) => [s.player.id, s])),
+    [standings]
+  );
 
   const orderedStandings = useMemo(() => {
     if (sortMode === 'rank') return standings;
@@ -94,7 +110,10 @@ export function ScoreboardScreen({
     [game.players]
   );
 
-  const targetHit = useMemo(() => isTargetReached(game), [game]);
+  const targetHit = useMemo(
+    () => game.rounds.length > 0 && standings.some((s) => s.isBusted),
+    [game.rounds.length, standings]
+  );
   const showGameOverCard = game.finished || (targetHit && !game.continuedPastTarget);
 
   const winners = useMemo(() => standings.filter((s) => s.rank === 1), [standings]);
@@ -163,6 +182,8 @@ export function ScoreboardScreen({
             type="button"
             onClick={() => {
               setLatePlayerMode('none');
+              setConfirmRemovePlayerId(null);
+              setCustomGoalError(null);
               const isCustom =
                 game.targetScore !== null &&
                 game.targetScore !== 300 &&
@@ -448,7 +469,7 @@ export function ScoreboardScreen({
                         Tot
                       </td>
                       {tableOrderPlayers.map((p) => {
-                        const s = standings.find((item) => item.player.id === p.id);
+                        const s = standingsById.get(p.id);
                         return (
                           <td
                             key={p.id}
@@ -520,6 +541,9 @@ export function ScoreboardScreen({
       {showMenu && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-3 backdrop-blur-xs sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Game Options"
           onClick={() => setShowMenu(false)}
         >
           <div
@@ -647,10 +671,11 @@ export function ScoreboardScreen({
                   <p className="mb-1.5 text-sm font-semibold text-slate-500 dark:text-slate-400">
                     Target score
                   </p>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-2 gap-2">
                     {[
-                      { label: '300', value: 300 },
-                      { label: '500', value: 500 },
+                      { label: '300', value: 300 as number | null },
+                      { label: '500', value: 500 as number | null },
+                      { label: 'Unlimited', value: null as number | null },
                     ].map((opt) => {
                       const active = !showCustomGoal && game.targetScore === opt.value;
                       return (
@@ -659,6 +684,7 @@ export function ScoreboardScreen({
                           type="button"
                           onClick={() => {
                             setShowCustomGoal(false);
+                            setCustomGoalError(null);
                             onUpdateTargetScore(opt.value);
                           }}
                           className={`rounded-xl border py-2.5 text-sm font-bold transition ${
@@ -676,7 +702,12 @@ export function ScoreboardScreen({
                       onClick={() => {
                         setShowCustomGoal(true);
                         const parsed = parseInt(customGoalInput, 10);
-                        if (parsed >= 10) onUpdateTargetScore(parsed);
+                        if (parsed >= 10) {
+                          setCustomGoalError(null);
+                          onUpdateTargetScore(parsed);
+                        } else {
+                          setCustomGoalError('Enter at least 10 points.');
+                        }
                       }}
                       className={`rounded-xl border py-2.5 text-sm font-bold transition ${
                         showCustomGoal ||
@@ -695,35 +726,51 @@ export function ScoreboardScreen({
                     (game.targetScore !== null &&
                       game.targetScore !== 300 &&
                       game.targetScore !== 500)) && (
-                    <div className="mt-2.5 flex items-center gap-2">
-                      <span className="text-sm font-medium text-slate-600 dark:text-slate-300">
-                        End score:
-                      </span>
-                      <QuickpickSelector
-                        className="swoop-qp"
-                        items={TARGET_SCORE_ITEMS}
-                        selectedValue={customGoalInput || null}
-                        onTimeChange={(selected) => {
-                          const val =
-                            typeof selected === 'string' ? selected : selected?.value ?? null;
-                          if (!val) {
-                            setCustomGoalInput('');
-                            return;
-                          }
-                          setCustomGoalInput(val);
-                          const num = parseInt(val, 10);
-                          if (num >= 10) onUpdateTargetScore(num);
-                        }}
-                        placeholder="End score"
-                        columns={5}
-                        width="132px"
-                        popupWidth="288px"
-                        filterMode="prefix-first"
-                        allowCustomNumeric
-                        fixedPopup
-                        inputMode="numeric"
-                      />
-                      <span className="text-sm text-slate-500 dark:text-slate-400">pts</span>
+                    <div className="mt-2.5 space-y-1.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium text-slate-600 dark:text-slate-300">
+                          End score:
+                        </span>
+                        <QuickpickSelector
+                          className="swoop-qp"
+                          items={TARGET_SCORE_ITEMS}
+                          selectedValue={customGoalInput || null}
+                          onTimeChange={(selected) => {
+                            const val =
+                              typeof selected === 'string' ? selected : selected?.value ?? null;
+                            if (!val) {
+                              setCustomGoalInput('');
+                              setCustomGoalError('Enter at least 10 points.');
+                              return;
+                            }
+                            setCustomGoalInput(val);
+                            const num = parseInt(val, 10);
+                            if (num >= 10) {
+                              setCustomGoalError(null);
+                              onUpdateTargetScore(num);
+                            } else {
+                              setCustomGoalError('Enter at least 10 points.');
+                            }
+                          }}
+                          placeholder="End score"
+                          columns={5}
+                          width="132px"
+                          popupWidth="288px"
+                          filterMode="prefix-first"
+                          allowCustomNumeric
+                          fixedPopup
+                          inputMode="numeric"
+                        />
+                        <span className="text-sm text-slate-500 dark:text-slate-400">pts</span>
+                      </div>
+                      {customGoalError && (
+                        <p
+                          role="alert"
+                          className="text-xs font-semibold text-rose-600 dark:text-rose-400"
+                        >
+                          {customGoalError}
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
@@ -784,21 +831,60 @@ export function ScoreboardScreen({
                       Remove from current game
                     </p>
                     <div className="flex flex-wrap gap-1.5">
-                      {tableOrderPlayers.map((p) => (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => {
-                            onRemovePlayerFromGame(p.id);
-                            setShowMenu(false);
-                          }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-3 py-1.5 text-sm font-medium text-slate-600 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 dark:border-slate-700 dark:text-slate-300 dark:hover:border-rose-800 dark:hover:bg-rose-950/40 dark:hover:text-rose-300"
-                        >
-                          <UserMinus className="h-3.5 w-3.5" />
-                          {p.name}
-                        </button>
-                      ))}
+                      {tableOrderPlayers.map((p) => {
+                        const isPendingConfirm = confirmRemovePlayerId === p.id;
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() =>
+                              setConfirmRemovePlayerId(isPendingConfirm ? null : p.id)
+                            }
+                            className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-sm font-medium transition ${
+                              isPendingConfirm
+                                ? 'border-rose-400 bg-rose-50 text-rose-700 dark:border-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                                : 'border-stone-200 text-slate-600 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 dark:border-slate-700 dark:text-slate-300 dark:hover:border-rose-800 dark:hover:bg-rose-950/40 dark:hover:text-rose-300'
+                            }`}
+                          >
+                            <UserMinus className="h-3.5 w-3.5" />
+                            {p.name}
+                          </button>
+                        );
+                      })}
                     </div>
+                    {confirmRemovePlayerId && (() => {
+                      const targetPlayer = tableOrderPlayers.find(
+                        (p) => p.id === confirmRemovePlayerId
+                      );
+                      if (!targetPlayer) return null;
+                      return (
+                        <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50/80 px-3 py-2 dark:border-rose-900/70 dark:bg-rose-950/40">
+                          <span className="text-xs font-semibold text-rose-800 dark:text-rose-200">
+                            Remove {targetPlayer.name} from this game?
+                          </span>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setConfirmRemovePlayerId(null)}
+                              className="rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onRemovePlayerFromGame(targetPlayer.id);
+                                setConfirmRemovePlayerId(null);
+                                setShowMenu(false);
+                              }}
+                              className="rounded-lg bg-rose-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-rose-700"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
               </div>

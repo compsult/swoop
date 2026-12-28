@@ -85,6 +85,46 @@ describe('Cloudflare Pages password middleware', () => {
     });
     expect(appRes.status).toBe(200);
     expect(await appRes.text()).toBe('APP_CONTENT');
+    expect(appRes.headers.get('Vary')).toContain('Cookie');
+    expect(appRes.headers.get('Cache-Control')).toBe('private, no-cache');
+
+    // Authenticated hashed assets get private immutable cache headers
+    const assetRes = await onRequest({
+      request: new Request('https://swoop.pages.dev/assets/index-abc.js', {
+        headers: { Cookie: cookiePair },
+      }),
+      env: { SITE_PASSWORD: 'game-night-secret' },
+      next: makeNext('JS_BUNDLE'),
+    });
+    expect(assetRes.status).toBe(200);
+    expect(assetRes.headers.get('Vary')).toContain('Cookie');
+    expect(assetRes.headers.get('Cache-Control')).toBe('private, max-age=31536000, immutable');
+
+    // Rotating SITE_PASSWORD invalidates previous cookies even with isolate caching
+    const rotatedRes = await onRequest({
+      request: new Request('https://swoop.pages.dev/', {
+        headers: { Cookie: cookiePair },
+      }),
+      env: { SITE_PASSWORD: 'new-rotated-secret' },
+      next: makeNext(),
+    });
+    expect(rotatedRes.status).toBe(401);
+  });
+
+  it('allows public icon and PWA manifest on the lock screen', async () => {
+    const iconRes = await onRequest({
+      request: new Request('https://swoop.pages.dev/icon.svg'),
+      env: { SITE_PASSWORD: 'game-night-secret' },
+      next: makeNext('<svg/>'),
+    });
+    expect(iconRes.status).toBe(200);
+
+    const manifestRes = await onRequest({
+      request: new Request('https://swoop.pages.dev/manifest.webmanifest'),
+      env: { SITE_PASSWORD: 'game-night-secret' },
+      next: makeNext('{}'),
+    });
+    expect(manifestRes.status).toBe(200);
   });
 
   it('rejects a forged cookie token', async () => {

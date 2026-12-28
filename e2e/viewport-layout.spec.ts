@@ -367,3 +367,18 @@ test('dynamically adapts root scale and layout on orientation / resize change', 
     )
     .toEqual({ cls: 'tablet-landscape', orient: 'landscape', fontSize: 14 });
 });
+
+test('applies saved dark theme immediately on load and aligns landscape breakpoints', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 960, height: 600 });
+  await seedStorage(page, { ...SEEDED_STATE, theme: 'dark' });
+  await page.goto('/');
+
+  const meta = await page.evaluate(() => ({
+    hasDark: document.documentElement.classList.contains('dark'),
+    cls: document.documentElement.dataset.viewportClass,
+    fontSize: parseFloat(getComputedStyle(document.documentElement).fontSize),
+  }));
+  expect(meta).toEqual({ hasDark: true, cls: 'tablet-landscape', fontSize: 13 });
+});

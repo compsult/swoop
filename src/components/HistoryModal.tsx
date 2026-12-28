@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Trash2, Trophy, X } from 'lucide-react';
 import { PlayerAvatar } from './PlayerAvatar';
 import type { CompletedGame } from '../types';
@@ -9,9 +10,22 @@ interface HistoryModalProps {
 }
 
 export function HistoryModal({ history, onClearHistory, onClose }: HistoryModalProps) {
+  const [confirmClear, setConfirmClear] = useState(false);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-3 backdrop-blur-xs sm:items-center"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Past Games"
       onClick={onClose}
     >
       <div
@@ -96,14 +110,41 @@ export function HistoryModal({ history, onClearHistory, onClose }: HistoryModalP
 
         {history.length > 0 && (
           <div className="border-t border-slate-200 px-4 py-3 dark:border-slate-800">
-            <button
-              type="button"
-              onClick={onClearHistory}
-              className="flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
-            >
-              <Trash2 className="h-4 w-4" />
-              Clear Past Games
-            </button>
+            {!confirmClear ? (
+              <button
+                type="button"
+                onClick={() => setConfirmClear(true)}
+                className="flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+              >
+                <Trash2 className="h-4 w-4" />
+                Clear Past Games
+              </button>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50/80 px-3 py-2 dark:border-rose-900/70 dark:bg-rose-950/40">
+                <span className="text-xs font-semibold text-rose-800 dark:text-rose-200">
+                  Delete all {history.length} past {history.length === 1 ? 'game' : 'games'}?
+                </span>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClear(false)}
+                    className="rounded-lg border border-stone-300 bg-white px-3 py-1 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClearHistory();
+                      setConfirmClear(false);
+                    }}
+                    className="rounded-lg bg-rose-600 px-3 py-1 text-xs font-bold text-white hover:bg-rose-700"
+                  >
+                    Clear All
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

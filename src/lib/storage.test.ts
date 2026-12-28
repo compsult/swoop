@@ -82,4 +82,97 @@ describe('localStorage persistence', () => {
     expect(loaded.preferredTargetScore).toBe(300);
     expect(loaded.hasSeenWelcome).toBe(false);
   });
+
+  it('sanitizes malformed activeGame, roster, history, and selectedPlayerIds', () => {
+    window.localStorage.setItem(
+      'swoop_scorekeeper_v1',
+      JSON.stringify({
+        version: 1,
+        roster: [
+          { id: 'p1', name: 'Alex', color: 'not-a-hex', gamesPlayed: -5, lastPlayedAt: 'bad' },
+          { id: 'p1', name: 'Duplicate ID' },
+          { id: '', name: 'Missing ID' },
+          null,
+        ],
+        selectedPlayerIds: ['p1', 'non-existent', 'p1', 123],
+        preferredTargetScore: -50,
+        activeGame: { id: 'broken-game', players: [{ id: 'p1', name: 'Only One' }] },
+        history: [{ id: 'bad-history', standings: 'oops' }],
+        theme: 'neon',
+      })
+    );
+
+    const loaded = loadAppState();
+    expect(loaded.roster).toHaveLength(1);
+    expect(loaded.roster[0].id).toBe('p1');
+    expect(loaded.roster[0].color).toMatch(/^#/);
+    expect(loaded.roster[0].gamesPlayed).toBe(0);
+    expect(loaded.selectedPlayerIds).toEqual(['p1']);
+    expect(loaded.preferredTargetScore).toBe(DEFAULT_TARGET_SCORE);
+    // Corrupt 1-player activeGame is dropped cleanly instead of crashing UI
+    expect(loaded.activeGame).toBeNull();
+    expect(loaded.history).toEqual([]);
+    expect(loaded.theme).toBe('system');
+  });
+
+  it('sanitizes round scores and wentOutIds inside a valid activeGame', () => {
+    window.localStorage.setItem(
+      'swoop_scorekeeper_v1',
+      JSON.stringify({
+        version: 1,
+        roster: [],
+        selectedPlayerIds: [],
+        preferredTargetScore: null,
+        activeGame: {
+          id: 'g1',
+          targetScore: 300,
+          startedAt: 1000,
+          continuedPastTarget: false,
+          finished: false,
+          players: [
+            { id: 'p1', name: 'Alex', color: '#0d9488', seatIndex: 0, startingScore: 0 },
+            { id: 'p2', name: 'Sam', color: '#2563eb', seatIndex: 1, startingScore: -10 },
+          ],
+          rounds: [
+            {
+              id: 'r1',
+              roundNumber: 99,
+              scores: { p1: 15, p2: -5, p3: 'bad' },
+              wentOutIds: ['p1', 'p1', 42],
+              createdAt: 1001,
+            },
+          ],
+        },
+        history: [],
+        theme: 'dark',
+      })
+    );
+
+    const loaded = loadAppState();
+    expect(loaded.preferredTargetScore).toBeNull();
+    expect(loaded.activeGame).not.toBeNull();
+    expect(loaded.activeGame!.players[1].startingScore).toBe(0);
+    expect(loaded.activeGame!.rounds[0].roundNumber).toBe(1);
+    expect(loaded.activeGame!.rounds[0].scores).toEqual({ p1: 15 });
+    expect(loaded.activeGame!.rounds[0].wentOutIds).toEqual(['p1']);
+  });
+
+  it('reports storage write failures instead of failing silently', () => {
+    Object.defineProperty(globalThis, 'window', {
+      value: {
+        localStorage: {
+          getItem: () => null,
+          setItem: () => {
+            throw new Error('QuotaExceededError');
+          },
+          removeItem: () => {},
+        },
+      },
+      configurable: true,
+    });
+
+    const result = saveAppState(createInitialState());
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain('QuotaExceededError');
+  });
 });

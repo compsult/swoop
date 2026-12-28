@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ChevronRight,
   Grid2X2,
@@ -51,6 +51,14 @@ export function RoundEntrySheet({ game, isDark, onSaveRound, onClose }: RoundEnt
     }
     return map;
   }, [game, orderedPlayers]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
 
   const roundNumber = game.rounds.length + 1;
 
@@ -206,6 +214,9 @@ export function RoundEntrySheet({ game, isDark, onSaveRound, onClose }: RoundEnt
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 backdrop-blur-xs min-[600px]:items-center min-[600px]:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Score Round ${roundNumber}`}
       onClick={onClose}
     >
       <div

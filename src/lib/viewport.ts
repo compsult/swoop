@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 
 export type ViewportClass = 'phone' | 'tablet-portrait' | 'tablet-landscape' | 'desktop';
 export type Orientation = 'portrait' | 'landscape';
@@ -117,53 +117,63 @@ export function readWindowViewport(): { width: number; height: number } {
 export function applyViewportProfile(profile: ViewportProfile): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  root.style.fontSize = `${profile.rootFontPercent}%`;
-  root.dataset.viewportClass = profile.viewportClass;
-  root.dataset.orientation = profile.orientation;
-  root.dataset.compactHeight = profile.isCompactHeight ? 'true' : 'false';
+  const nextFontSize = `${profile.rootFontPercent}%`;
+  if (root.style.fontSize !== nextFontSize) {
+    root.style.fontSize = nextFontSize;
+  }
+  if (root.dataset.viewportClass !== profile.viewportClass) {
+    root.dataset.viewportClass = profile.viewportClass;
+  }
+  if (root.dataset.orientation !== profile.orientation) {
+    root.dataset.orientation = profile.orientation;
+  }
+  const nextCompact = profile.isCompactHeight ? 'true' : 'false';
+  if (root.dataset.compactHeight !== nextCompact) {
+    root.dataset.compactHeight = nextCompact;
+  }
 }
 
-export function useViewportProfile(): ViewportProfile {
-  const [profile, setProfile] = useState<ViewportProfile>(() => {
-    const { width, height } = readWindowViewport();
-    const initial = detectViewportProfile(width, height);
-    applyViewportProfile(initial);
-    return initial;
-  });
+/**
+ * Synchronizes root font scaling and viewport data attributes directly on
+ * `document.documentElement` without holding React state (avoids full-app
+ * re-renders on resize/orientation changes).
+ */
+export function useViewportProfile(): void {
+  const profileRef = useRef<ViewportProfile | null>(null);
 
-  const profileRef = useRef<ViewportProfile>(profile);
-  profileRef.current = profile;
+  useLayoutEffect(() => {
+    let orientTimer: number | null = null;
 
-  useEffect(() => {
     const sync = (force = false) => {
       const { width, height } = readWindowViewport();
-      if (!force && !shouldResyncViewport(profileRef.current, width, height)) {
+      if (!force && profileRef.current && !shouldResyncViewport(profileRef.current, width, height)) {
         return;
       }
       const next = detectViewportProfile(width, height);
       applyViewportProfile(next);
       profileRef.current = next;
-      setProfile((prev) =>
-        prev.width === next.width &&
-        prev.height === next.height &&
-        prev.viewportClass === next.viewportClass &&
-        prev.rootFontPercent === next.rootFontPercent
-          ? prev
-          : next
-      );
     };
 
+    sync(true);
+
     const handleResize = () => sync(false);
-    const handleOrientationChange = () => sync(true);
+    const handleOrientationChange = () => {
+      sync(true);
+      // iOS Safari may update innerWidth/innerHeight slightly after orientationchange fires
+      if (orientTimer !== null) window.clearTimeout(orientTimer);
+      orientTimer = window.setTimeout(() => {
+        orientTimer = null;
+        sync(true);
+      }, 120);
+    };
 
     window.addEventListener('resize', handleResize);
     window.addEventListener('orientationchange', handleOrientationChange);
 
     return () => {
+      if (orientTimer !== null) window.clearTimeout(orientTimer);
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('orientationchange', handleOrientationChange);
     };
   }, []);
-
-  return profile;
 }

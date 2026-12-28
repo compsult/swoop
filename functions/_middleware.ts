@@ -23,6 +23,14 @@ const TOKEN_MESSAGE = 'swoop-scorekeeper-unlocked-v1';
 
 const encoder = new TextEncoder();
 
+interface CachedAuthMaterial {
+  secret: string;
+  token: string;
+  tokenSha256: Uint8Array;
+}
+
+let cachedAuth: CachedAuthMaterial | null = null;
+
 function toHex(buffer: ArrayBuffer): string {
   return Array.from(new Uint8Array(buffer))
     .map((b) => b.toString(16).padStart(2, '0'))
@@ -34,17 +42,29 @@ async function sha256Bytes(value: string): Promise<Uint8Array> {
   return new Uint8Array(digest);
 }
 
-/** Constant-time equality check via fixed-length SHA-256 digests */
-async function timingSafeStringEqual(a: string, b: string): Promise<boolean> {
-  const [hashA, hashB] = await Promise.all([sha256Bytes(a), sha256Bytes(b)]);
+function timingSafeEqualBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
   let diff = 0;
-  for (let i = 0; i < hashA.length; i++) {
-    diff |= hashA[i] ^ hashB[i];
+  for (let i = 0; i < a.length; i++) {
+    diff |= a[i] ^ b[i];
   }
   return diff === 0;
 }
 
-async function computeAuthToken(secret: string): Promise<string> {
+/** Constant-time equality check via fixed-length SHA-256 digests */
+async function timingSafeStringEqual(a: string, b: string): Promise<boolean> {
+  const [hashA, hashB] = await Promise.all([sha256Bytes(a), sha256Bytes(b)]);
+  return timingSafeEqualBytes(hashA, hashB);
+}
+
+/**
+ * Computes and caches the expected HMAC token and its SHA-256 digest per secret
+ * within the Worker isolate so authenticated asset fetches only run 1 hash instead of 4 WebCrypto calls.
+ */
+async function getAuthMaterial(secret: string): Promise<CachedAuthMaterial> {
+  if (cachedAuth && cachedAuth.secret === secret) {
+    return cachedAuth;
+  }
   const key = await crypto.subtle.importKey(
     'raw',
     encoder.encode(secret),
@@ -53,7 +73,32 @@ async function computeAuthToken(secret: string): Promise<string> {
     ['sign']
   );
   const sig = await crypto.subtle.sign('HMAC', key, encoder.encode(TOKEN_MESSAGE));
-  return toHex(sig);
+  const token = toHex(sig);
+  const tokenSha256 = await sha256Bytes(token);
+  cachedAuth = { secret, token, tokenSha256 };
+  return cachedAuth;
+}
+
+function withPrivateAuthHeaders(response: Response, pathname: string): Response {
+  const headers = new Headers(response.headers);
+  const existingVary = headers.get('Vary');
+  if (!existingVary) {
+    headers.set('Vary', 'Cookie');
+  } else if (!existingVary.toLowerCase().includes('cookie')) {
+    headers.set('Vary', `${existingVary}, Cookie`);
+  }
+
+  if (pathname.startsWith('/assets/')) {
+    headers.set('Cache-Control', 'private, max-age=31536000, immutable');
+  } else {
+    headers.set('Cache-Control', 'private, no-cache');
+  }
+
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
 }
 
 function getCookie(request: Request, name: string): string | null {
@@ -239,8 +284,8 @@ export async function onRequest(context: PagesContext): Promise<Response> {
   const url = new URL(request.url);
   const isHttps = url.protocol === 'https:';
 
-  // Allow favicon on the lock screen
-  if (url.pathname === '/icon.svg') {
+  // Allow favicon and public PWA manifest on the lock screen
+  if (url.pathname === '/icon.svg' || url.pathname === '/manifest.webmanifest') {
     return next();
   }
 
@@ -266,7 +311,7 @@ export async function onRequest(context: PagesContext): Promise<Response> {
       });
     }
 
-    const token = await computeAuthToken(configuredPassword);
+    const { token } = await getAuthMaterial(configuredPassword);
     const cookieParts = [
       `${COOKIE_NAME}=${token}`,
       'Path=/',
@@ -307,12 +352,14 @@ export async function onRequest(context: PagesContext): Promise<Response> {
     });
   }
 
-  // Check signed auth cookie
+  // Check signed auth cookie (uses isolate-cached expected digest: 1 SHA-256 per request)
   const existingCookie = getCookie(request, COOKIE_NAME);
   if (existingCookie) {
-    const expectedToken = await computeAuthToken(configuredPassword);
-    if (await timingSafeStringEqual(existingCookie, expectedToken)) {
-      return next();
+    const { tokenSha256 } = await getAuthMaterial(configuredPassword);
+    const cookieSha256 = await sha256Bytes(existingCookie);
+    if (timingSafeEqualBytes(cookieSha256, tokenSha256)) {
+      const response = await next();
+      return withPrivateAuthHeaders(response, url.pathname);
     }
   }
 

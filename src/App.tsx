@@ -1,14 +1,26 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { AlertTriangle, X } from 'lucide-react';
 import { HistoryModal } from './components/HistoryModal';
 import { ScoreboardScreen } from './components/ScoreboardScreen';
 import { SetupScreen } from './components/SetupScreen';
 import {
+  addLatePlayerInState,
+  changePlayerColorInState,
+  removePlayerFromGameInState,
+  renamePlayerInState,
+  restoreDeletedPlayerInState,
+  syncHistoryWithGame,
+  undoLastRoundInState,
+  updateTargetScoreInState,
+  type DeletedPlayerUndo,
+  type RenamePlayerResult,
+} from './lib/gameState';
+import {
   createCompletedGameRecord,
   createId,
-  isTargetReached,
   pickNextColor,
 } from './lib/scoring';
-import { loadAppState, saveAppState } from './lib/storage';
+import { loadAppState, saveAppState, STORAGE_KEY } from './lib/storage';
 import { useViewportProfile } from './lib/viewport';
 import type { ActiveGame, AppState, GamePlayer, RosterPlayer } from './types';
 
@@ -16,28 +28,66 @@ type Screen = 'setup' | 'game';
 
 export default function App() {
   useViewportProfile();
-  const [state, setState] = useState<AppState>(() => loadAppState());
-  const [screen, setScreen] = useState<Screen>(() => (state.activeGame ? 'game' : 'setup'));
-  const [showWelcome, setShowWelcome] = useState(
-    () => !state.hasSeenWelcome && state.roster.length === 0 && !state.activeGame
-  );
-  const [showHistory, setShowHistory] = useState(false);
-  const [deletedPlayerUndo, setDeletedPlayerUndo] = useState<{
-    player: RosterPlayer;
-    wasSelected: boolean;
+
+  // Load initial state once; if this is the first visit, immediately mark hasSeenWelcome
+  // in state (so we only persist once) while still displaying the welcome modal this session.
+  const initialBootRef = useRef<{
+    state: AppState;
+    showWelcome: boolean;
+    needsInitialPersist: boolean;
   } | null>(null);
 
-  // Mark welcome as seen after first site load so it never reappears on subsequent visits
-  useEffect(() => {
-    if (!state.hasSeenWelcome) {
-      setState((prev) => (prev.hasSeenWelcome ? prev : { ...prev, hasSeenWelcome: true }));
-    }
-  }, [state.hasSeenWelcome]);
+  if (initialBootRef.current === null) {
+    const loaded = loadAppState();
+    const shouldShowWelcome =
+      !loaded.hasSeenWelcome && loaded.roster.length === 0 && !loaded.activeGame;
+    const initialState = loaded.hasSeenWelcome ? loaded : { ...loaded, hasSeenWelcome: true };
+    initialBootRef.current = {
+      state: initialState,
+      showWelcome: shouldShowWelcome,
+      needsInitialPersist: !loaded.hasSeenWelcome,
+    };
+  }
 
-  // Persist every state change to localStorage
+  const [state, setState] = useState<AppState>(() => initialBootRef.current!.state);
+  const [screen, setScreen] = useState<Screen>(() => (state.activeGame ? 'game' : 'setup'));
+  const [showWelcome, setShowWelcome] = useState(() => initialBootRef.current!.showWelcome);
+  const [showHistory, setShowHistory] = useState(false);
+  const [deletedPlayerUndo, setDeletedPlayerUndo] = useState<DeletedPlayerUndo | null>(null);
+  const [storageWarning, setStorageWarning] = useState<string | null>(null);
+
+  // Skip writing back to localStorage on initial mount (unless hasSeenWelcome flipped)
+  // or when state came directly from another tab's storage event.
+  const skipNextSaveRef = useRef(!initialBootRef.current.needsInitialPersist);
+
+  // Persist state changes to localStorage and surface write failures
   useEffect(() => {
-    saveAppState(state);
+    if (skipNextSaveRef.current) {
+      skipNextSaveRef.current = false;
+      return;
+    }
+    const result = saveAppState(state);
+    if (!result.ok) {
+      setStorageWarning(
+        'Browser storage is unavailable or full. Changes may not be saved if you close this tab.'
+      );
+    } else {
+      setStorageWarning((prev) => (prev ? null : prev));
+    }
   }, [state]);
+
+  // Cross-tab sync: reload state when another tab updates localStorage
+  useEffect(() => {
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key !== STORAGE_KEY) return;
+      const synced = loadAppState();
+      skipNextSaveRef.current = true;
+      setState(synced);
+      setScreen((prev) => (prev === 'game' && !synced.activeGame ? 'setup' : prev));
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
 
   // Resolve and apply dark/light theme
   const [systemDark, setSystemDark] = useState(() =>
@@ -75,7 +125,7 @@ export default function App() {
 
   // Roster actions
   const handleAddPlayer = (rawName: string) => {
-    const trimmed = rawName.trim();
+    const trimmed = rawName.trim().slice(0, 24);
     if (!trimmed) return { status: 'invalid' as const };
 
     const existing = state.roster.find(
@@ -136,41 +186,24 @@ export default function App() {
     setState((prev) => ({ ...prev, selectedPlayerIds: [] }));
   };
 
-  const handleRenamePlayer = (playerId: string, newName: string) => {
-    setState((prev) => ({
-      ...prev,
-      roster: prev.roster.map((p) => (p.id === playerId ? { ...p, name: newName } : p)),
-      activeGame: prev.activeGame
-        ? {
-            ...prev.activeGame,
-            players: prev.activeGame.players.map((p) =>
-              p.id === playerId ? { ...p, name: newName } : p
-            ),
-          }
-        : null,
-    }));
+  const handleRenamePlayer = (playerId: string, newName: string): RenamePlayerResult => {
+    const { state: nextState, result } = renamePlayerInState(state, playerId, newName);
+    if (result.ok) {
+      setState(nextState);
+    }
+    return result;
   };
 
   const handleChangePlayerColor = (playerId: string, color: string) => {
-    setState((prev) => ({
-      ...prev,
-      roster: prev.roster.map((p) => (p.id === playerId ? { ...p, color } : p)),
-      activeGame: prev.activeGame
-        ? {
-            ...prev.activeGame,
-            players: prev.activeGame.players.map((p) =>
-              p.id === playerId ? { ...p, color } : p
-            ),
-          }
-        : null,
-    }));
+    setState((prev) => changePlayerColorInState(prev, playerId, color));
   };
 
   const handleDeletePlayer = (playerId: string) => {
     const target = state.roster.find((p) => p.id === playerId);
     if (!target) return;
-    const wasSelected = state.selectedPlayerIds.includes(playerId);
-    setDeletedPlayerUndo({ player: target, wasSelected });
+    const selectedIndex = state.selectedPlayerIds.indexOf(playerId);
+    const wasSelected = selectedIndex !== -1;
+    setDeletedPlayerUndo({ player: target, wasSelected, selectedIndex });
     setState((prev) => ({
       ...prev,
       roster: prev.roster.filter((p) => p.id !== playerId),
@@ -180,14 +213,8 @@ export default function App() {
 
   const handleUndoDeletePlayer = () => {
     if (!deletedPlayerUndo) return;
-    const { player, wasSelected } = deletedPlayerUndo;
-    setState((prev) => ({
-      ...prev,
-      roster: [...prev.roster, player],
-      selectedPlayerIds: wasSelected
-        ? [...prev.selectedPlayerIds, player.id]
-        : prev.selectedPlayerIds,
-    }));
+    const snapshot = deletedPlayerUndo;
+    setState((prev) => restoreDeletedPlayerInState(prev, snapshot));
     setDeletedPlayerUndo(null);
   };
 
@@ -285,16 +312,10 @@ export default function App() {
         rounds: [...prev.activeGame.rounds, nextRound],
       };
 
-      let nextHistory = prev.history;
-      if (isTargetReached(updatedGame) && !updatedGame.continuedPastTarget) {
-        const record = createCompletedGameRecord(updatedGame);
-        nextHistory = [record, ...prev.history.filter((h) => h.id !== record.id)].slice(0, 30);
-      }
-
       return {
         ...prev,
         activeGame: updatedGame,
-        history: nextHistory,
+        history: syncHistoryWithGame(prev.history, updatedGame),
       };
     });
   };
@@ -322,32 +343,16 @@ export default function App() {
         }),
       };
 
-      const nextHistory = prev.history.some((h) => h.id === updatedGame.id)
-        ? prev.history.map((h) =>
-            h.id === updatedGame.id ? createCompletedGameRecord(updatedGame) : h
-          )
-        : prev.history;
-
       return {
         ...prev,
         activeGame: updatedGame,
-        history: nextHistory,
+        history: syncHistoryWithGame(prev.history, updatedGame),
       };
     });
   };
 
   const handleUndoLastRound = () => {
-    setState((prev) => {
-      if (!prev.activeGame || prev.activeGame.rounds.length === 0) return prev;
-      return {
-        ...prev,
-        activeGame: {
-          ...prev.activeGame,
-          rounds: prev.activeGame.rounds.slice(0, -1),
-          finished: false,
-        },
-      };
-    });
+    setState((prev) => undoLastRoundInState(prev));
   };
 
   const handleKeepPlaying = () => {
@@ -368,107 +373,51 @@ export default function App() {
     setState((prev) => {
       if (!prev.activeGame) return prev;
       const finishedGame: ActiveGame = { ...prev.activeGame, finished: true };
-      const record = createCompletedGameRecord(finishedGame);
-      const nextHistory = [record, ...prev.history.filter((h) => h.id !== record.id)].slice(0, 30);
       return {
         ...prev,
         activeGame: finishedGame,
-        history: nextHistory,
+        history: syncHistoryWithGame(prev.history, finishedGame),
       };
     });
   };
 
   const handleUpdateTargetScore = (targetScore: number | null) => {
-    setState((prev) => {
-      if (!prev.activeGame) return prev;
-      return {
-        ...prev,
-        preferredTargetScore: targetScore,
-        activeGame: {
-          ...prev.activeGame,
-          targetScore,
-          continuedPastTarget: false,
-        },
-      };
-    });
+    setState((prev) => updateTargetScoreInState(prev, targetScore));
   };
 
   const handleAddLatePlayer = (
     nameOrId: { rosterId?: string; newName?: string },
     startingScore: number
   ) => {
-    setState((prev) => {
-      if (!prev.activeGame) return prev;
-      const now = Date.now();
-      let roster = prev.roster;
-      let targetRosterPlayer: RosterPlayer | undefined;
-
-      if (nameOrId.rosterId) {
-        targetRosterPlayer = roster.find((r) => r.id === nameOrId.rosterId);
-      } else if (nameOrId.newName) {
-        const trimmed = nameOrId.newName.trim();
-        targetRosterPlayer = roster.find((r) => r.name.toLowerCase() === trimmed.toLowerCase());
-        if (!targetRosterPlayer) {
-          targetRosterPlayer = {
-            id: createId(),
-            name: trimmed,
-            color: pickNextColor(roster.map((r) => r.color)),
-            gamesPlayed: 1,
-            lastPlayedAt: now,
-          };
-          roster = [...roster, targetRosterPlayer];
-        }
-      }
-
-      if (!targetRosterPlayer) return prev;
-      if (prev.activeGame.players.some((p) => p.id === targetRosterPlayer!.id)) return prev;
-
-      const nextSeat =
-        prev.activeGame.players.reduce((m, p) => Math.max(m, p.seatIndex), -1) + 1;
-
-      const addedGamePlayer: GamePlayer = {
-        id: targetRosterPlayer.id,
-        name: targetRosterPlayer.name,
-        color: targetRosterPlayer.color,
-        seatIndex: nextSeat,
-        startingScore,
-      };
-
-      return {
-        ...prev,
-        roster: roster.map((r) =>
-          r.id === targetRosterPlayer!.id
-            ? { ...r, lastPlayedAt: now, gamesPlayed: Math.max(1, r.gamesPlayed) }
-            : r
-        ),
-        activeGame: {
-          ...prev.activeGame,
-          players: [...prev.activeGame.players, addedGamePlayer],
-        },
-      };
-    });
+    setState((prev) => addLatePlayerInState(prev, nameOrId, startingScore));
   };
 
   const handleRemovePlayerFromGame = (playerId: string) => {
-    setState((prev) => {
-      if (!prev.activeGame || prev.activeGame.players.length <= 2) return prev;
-      const remaining = prev.activeGame.players
-        .filter((p) => p.id !== playerId)
-        .sort((a, b) => a.seatIndex - b.seatIndex)
-        .map((p, idx) => ({ ...p, seatIndex: idx }));
-
-      return {
-        ...prev,
-        activeGame: {
-          ...prev.activeGame,
-          players: remaining,
-        },
-      };
-    });
+    setState((prev) => removePlayerFromGameInState(prev, playerId));
   };
 
   return (
     <div className="min-h-svh bg-stone-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+      {storageWarning && (
+        <div
+          role="alert"
+          className="sticky top-0 z-40 flex items-center justify-between gap-2 border-b border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900 dark:border-amber-700/70 dark:bg-amber-950/90 dark:text-amber-200"
+        >
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <span>{storageWarning}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setStorageWarning(null)}
+            aria-label="Dismiss storage warning"
+            className="rounded p-1 hover:bg-amber-200/60 dark:hover:bg-amber-900/60"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
       {screen === 'game' && state.activeGame ? (
         <ScoreboardScreen
           game={state.activeGame}
