@@ -46,9 +46,8 @@ No custom domain required; Cloudflare gives you a free `https://<project>.pages.
 6. Share your `https://<project>.pages.dev` URL and password with friends. Friends only enter the password once per phone (saved via a signed 30-day `HttpOnly` cookie).
 
 ### Option B: GitHub Pages (Public, No Server-Side Password)
-1. In your GitHub repo, open **Settings → Pages**.
-2. Under **Build and deployment → Source**, choose **GitHub Actions**.
-3. Every push to `main` runs `.github/workflows/deploy.yml` and publishes at `https://compsult.github.io/swoop/`.
+1. Build locally with `npm run build` or add a GitHub Pages deploy job to `.github/workflows/ci.yml`.
+2. In your GitHub repo, open **Settings → Pages** and select **GitHub Actions** as the source.
 
 ## Rollback / Undo / Delete
 - **Change or disable the Cloudflare Pages password:**
