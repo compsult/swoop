@@ -184,33 +184,32 @@ export function SetupScreen({
     showCustomGoal || (targetScore !== null && targetScore !== 300 && targetScore !== 500);
 
   const needsMorePlayersInRoster = roster.length < 2;
-  const playersNeededToAdd = Math.max(0, 2 - roster.length);
 
   return (
     <div className="mx-auto flex min-h-svh w-full max-w-lg flex-col min-[600px]:max-w-2xl">
       {/* Sticky Header */}
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-stone-200/80 bg-white/90 px-4 py-2.5 backdrop-blur-md sm:px-5 sm:py-3 dark:border-slate-800/80 dark:bg-slate-950/90">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-teal-600 to-emerald-600 text-white shadow-sm">
-            <Sparkles className="h-5 w-5" />
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-stone-200/80 bg-white/90 px-3.5 py-2.5 backdrop-blur-md sm:px-5 sm:py-3 dark:border-slate-800/80 dark:bg-slate-950/90">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-600 to-emerald-600 text-white shadow-sm sm:h-9 sm:w-9">
+            <Sparkles className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
           </div>
-          <div>
-            <h1 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
-              Swoop Scorekeeper
+          <div className="min-w-0">
+            <h1 className="truncate text-base font-bold tracking-tight text-slate-900 sm:text-lg dark:text-white">
+              Swoop<span className="hidden sm:inline"> Scorekeeper</span>
             </h1>
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Lowest score wins · Cards 5 / 10 / 50
+            <p className="truncate text-xs font-medium text-slate-500 dark:text-slate-400">
+              Low wins · 5 / 10 / 50
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           {historyCount > 0 && (
             <button
               type="button"
               onClick={onOpenHistory}
               aria-label="Past games"
-              className="flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-sm font-semibold text-amber-800 shadow-2xs hover:bg-amber-100 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-950"
+              className="flex h-9 items-center gap-1 rounded-xl border border-amber-200 bg-amber-50/80 px-2.5 text-xs font-semibold text-amber-800 shadow-2xs hover:bg-amber-100 sm:h-10 sm:px-3 sm:text-sm dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-950"
             >
               <History className="h-4 w-4" />
               <span className="tabular-nums">{historyCount}</span>
@@ -220,15 +219,35 @@ export function SetupScreen({
             type="button"
             onClick={onToggleTheme}
             aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-slate-600 shadow-2xs hover:bg-stone-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-stone-200 bg-white text-slate-600 shadow-2xs hover:bg-stone-100 sm:h-10 sm:w-10 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
           >
-            {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+            {isDark ? <Sun className="h-4.5 w-4.5 sm:h-5 sm:w-5" /> : <Moon className="h-4.5 w-4.5 sm:h-5 sm:w-5" />}
+          </button>
+          <button
+            type="button"
+            disabled={selectedPlayers.length < 2}
+            onClick={onStartGame}
+            title={
+              selectedPlayers.length < 2
+                ? 'Select at least 2 players to start'
+                : `Start game with ${selectedPlayers.length} players`
+            }
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 active:scale-95 disabled:bg-stone-200 disabled:text-stone-400 disabled:shadow-none sm:h-10 sm:px-3.5 sm:text-sm dark:bg-emerald-600 dark:hover:bg-emerald-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
+          >
+            <Play className="h-3.5 w-3.5 fill-current sm:h-4 sm:w-4" />
+            {selectedPlayers.length >= 2 ? (
+              <span>
+                Start<span className="hidden sm:inline"> Game</span> ({selectedPlayers.length})
+              </span>
+            ) : (
+              <span>Start</span>
+            )}
           </button>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 space-y-3.5 px-4 pt-3 pb-24 sm:space-y-4 sm:px-5 sm:pt-4">
+      <main className="flex-1 space-y-3 px-3.5 pt-2.5 pb-6 sm:space-y-3.5 sm:px-5 sm:pt-3.5">
         {/* Resume / Reset Active Game Card */}
         {activeGame && (
           <section className="rounded-2xl border border-amber-300 bg-amber-50/90 p-3.5 shadow-2xs dark:border-amber-700/70 dark:bg-amber-950/45">
@@ -347,7 +366,7 @@ export function SetupScreen({
                       : 'Add a player (saved automatically)...'
                 }
                 maxLength={24}
-                className={`w-full rounded-xl border bg-white py-3 pr-3 pl-11 text-base font-medium text-slate-900 shadow-2xs placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none dark:bg-slate-900 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-indigo-400 ${
+                className={`w-full rounded-xl border bg-white py-2.5 pr-3 pl-11 text-base font-medium text-slate-900 shadow-2xs placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none dark:bg-slate-900 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-indigo-400 ${
                   needsMorePlayersInRoster
                     ? 'border-indigo-300 dark:border-indigo-700'
                     : 'border-indigo-200 dark:border-indigo-900/70'
@@ -357,7 +376,7 @@ export function SetupScreen({
             <button
               type="submit"
               disabled={!newName.trim()}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-3 text-base font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-95 disabled:opacity-40 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-base font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-95 disabled:opacity-40 dark:bg-indigo-500 dark:hover:bg-indigo-400"
             >
               <Plus className="h-5 w-5" />
               Add
@@ -378,20 +397,20 @@ export function SetupScreen({
 
         {/* Table Seating Order Strip (when >= 1 selected) */}
         {selectedPlayers.length > 0 && (
-          <section className="rounded-2xl border border-sky-200/90 bg-sky-50/70 p-3.5 shadow-2xs dark:border-sky-900/60 dark:bg-sky-950/30">
-            <div className="mb-2.5 flex items-center justify-between">
-              <span className="text-sm font-bold uppercase tracking-wider text-sky-800 dark:text-sky-300">
+          <section className="rounded-2xl border border-sky-200/90 bg-sky-50/70 p-2.5 shadow-2xs sm:p-3 dark:border-sky-900/60 dark:bg-sky-950/30">
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-sky-800 dark:text-sky-300">
                 Playing Tonight ({selectedPlayers.length}) · Table Order
               </span>
               <button
                 type="button"
                 onClick={onClearSelected}
-                className="text-sm font-semibold text-sky-700 hover:text-rose-600 dark:text-sky-400 dark:hover:text-rose-400"
+                className="text-xs font-semibold text-sky-700 hover:text-rose-600 dark:text-sky-400 dark:hover:text-rose-400"
               >
                 Clear
               </button>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-1.5">
               {selectedPlayers.map((player, idx) => (
                 <div
                   key={player.id}
@@ -399,7 +418,7 @@ export function SetupScreen({
                     backgroundColor: hexToRgba(player.color, isDark ? 0.24 : 0.13),
                     borderColor: hexToRgba(player.color, isDark ? 0.55 : 0.4),
                   }}
-                  className="flex items-center gap-1 rounded-xl border py-1.5 pr-1.5 pl-2.5 text-sm font-semibold text-slate-900 dark:text-slate-100"
+                  className="flex items-center gap-0.5 rounded-xl border py-1 pr-1 pl-2 text-xs font-semibold text-slate-900 sm:text-sm dark:text-slate-100"
                 >
                   <span
                     className="tabular-nums mr-0.5 text-xs font-extrabold"
@@ -446,12 +465,12 @@ export function SetupScreen({
 
         {/* Saved Player Roster */}
         <section>
-          <div className="mb-2.5 flex items-center justify-between">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Saved Roster ({roster.length})
             </h2>
             {roster.length > 0 && (
-              <span className="text-sm text-slate-400 dark:text-slate-500">
+              <span className="text-xs text-slate-400 dark:text-slate-500">
                 Tap players to select
               </span>
             )}
@@ -507,7 +526,7 @@ export function SetupScreen({
                     <button
                       type="button"
                       onClick={() => onToggleSelect(player.id)}
-                      className="flex min-w-0 flex-1 items-center gap-2.5 py-2.5 pr-1 pl-2.5 text-left"
+                      className="flex min-w-0 flex-1 items-center gap-2.5 py-2 pr-1 pl-2.5 text-left"
                     >
                       <div className="relative">
                         <PlayerAvatar name={player.name} color={player.color} size="sm" />
@@ -550,17 +569,17 @@ export function SetupScreen({
         </section>
 
         {/* Game Target Score */}
-        <section className="rounded-2xl border border-violet-200/80 bg-violet-50/50 p-3.5 shadow-2xs sm:p-4 dark:border-violet-900/60 dark:bg-violet-950/25">
-          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-1">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-violet-800 dark:text-violet-300">
+        <section className="rounded-2xl border border-violet-200/80 bg-violet-50/50 p-2.5 shadow-2xs sm:p-3 dark:border-violet-900/60 dark:bg-violet-950/25">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-violet-800 dark:text-violet-300">
               Target Score
             </h2>
-            <span className="text-sm font-medium text-violet-700/80 dark:text-violet-300/80">
-              {targetScore === null ? 'Play as many rounds as you like' : `Ends at ${targetScore} pts`}
+            <span className="text-xs font-medium text-violet-700/80 dark:text-violet-300/80">
+              {targetScore === null ? 'Unlimited rounds' : `Ends at ${targetScore} pts`}
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 min-[600px]:grid-cols-4">
+          <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
             {PRESET_GOALS.map((preset) => {
               const active = !showCustomGoal && targetScore === preset.value;
               return (
@@ -572,7 +591,7 @@ export function SetupScreen({
                     setCustomGoalError(null);
                     onChangeTargetScore(preset.value);
                   }}
-                  className={`rounded-xl border py-2 text-base font-semibold transition ${
+                  className={`rounded-xl border py-2 text-xs font-semibold transition sm:text-sm ${
                     active
                       ? 'border-violet-600 bg-violet-600 text-white shadow-xs dark:border-violet-500 dark:bg-violet-600'
                       : 'border-violet-200/80 bg-white text-slate-700 hover:bg-violet-50 dark:border-violet-900/60 dark:bg-slate-900/80 dark:text-slate-200 dark:hover:bg-violet-950/50'
@@ -594,7 +613,7 @@ export function SetupScreen({
                   setCustomGoalError('Enter at least 10 points.');
                 }
               }}
-              className={`rounded-xl border py-2 text-base font-semibold transition ${
+              className={`rounded-xl border py-2 text-xs font-semibold transition sm:text-sm ${
                 isCustomActive
                   ? 'border-violet-600 bg-violet-600 text-white shadow-xs dark:border-violet-500 dark:bg-violet-600'
                   : 'border-violet-200/80 bg-white text-slate-700 hover:bg-violet-50 dark:border-violet-900/60 dark:bg-slate-900/80 dark:text-slate-200 dark:hover:bg-violet-950/50'
@@ -651,35 +670,6 @@ export function SetupScreen({
           )}
         </section>
       </main>
-
-      {/* Sticky Bottom CTA */}
-      <div className="pb-safe fixed right-0 bottom-0 left-0 z-20 border-t border-stone-200/90 bg-stone-50/95 px-4 pt-2.5 backdrop-blur-md sm:px-5 dark:border-slate-800/90 dark:bg-slate-950/95">
-        <div className="mx-auto max-w-lg min-[600px]:max-w-2xl">
-          {needsMorePlayersInRoster ? (
-            <button
-              type="button"
-              onClick={focusAddPlayerInput}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-indigo-300 bg-indigo-50 py-3 text-base font-bold text-indigo-700 shadow-2xs transition hover:bg-indigo-100 active:scale-[0.99] sm:text-lg dark:border-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-200 dark:hover:bg-indigo-950"
-            >
-              <UserPlus className="h-5 w-5" />
-              {roster.length === 0
-                ? 'Add at least 2 players to start'
-                : `Add ${playersNeededToAdd} more player to start`}
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={selectedPlayers.length < 2}
-              onClick={onStartGame}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3 text-base font-bold text-white shadow-md transition hover:bg-emerald-700 active:scale-[0.99] disabled:bg-stone-300 disabled:text-stone-500 disabled:shadow-none sm:text-lg dark:bg-emerald-600 dark:hover:bg-emerald-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
-            >
-              {selectedPlayers.length < 2
-                ? `Select ${2 - selectedPlayers.length} more ${2 - selectedPlayers.length === 1 ? 'player' : 'players'} to start`
-                : `Start Game (${selectedPlayers.length} Players)`}
-            </button>
-          )}
-        </div>
-      </div>
 
       {/* First-Load Welcome Popup */}
       {showWelcome && (

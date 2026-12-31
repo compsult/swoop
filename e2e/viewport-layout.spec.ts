@@ -203,7 +203,12 @@ for (const vp of VIEWPORTS) {
       await page.goto('/');
 
       await expect(page.getByText('Saved Roster (4)')).toBeVisible();
-      await expect(page.getByRole('button', { name: /Start Game \(4 Players\)/ })).toBeVisible();
+      const startBtn = page.getByRole('button', { name: /Start(?: Game)? \(4\)/ });
+      await expect(startBtn).toBeVisible();
+      const startBox = await startBtn.boundingBox();
+      expect(startBox).not.toBeNull();
+      expect(startBox!.y + startBox!.height).toBeLessThanOrEqual(80);
+      expect(startBox!.x + startBox!.width).toBeLessThanOrEqual(vp.width + 1);
 
       await assertNoHorizontalOverflow(page, vp.width);
 
@@ -213,13 +218,19 @@ for (const vp of VIEWPORTS) {
       }
     });
 
-    test('Scoreboard and Round Entry sheet fit cleanly', async ({ page }) => {
+    test('Scoreboard and inline score entry fit cleanly', async ({ page }) => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await seedStorage(page, SEEDED_GAME_STATE);
       await page.goto('/');
 
       await expect(page.getByText('After Round 3')).toBeVisible();
-      await expect(page.getByRole('button', { name: /Score Round 4/ })).toBeVisible();
+      const saveBtn = page.getByRole('button', { name: 'Save Scores' });
+      await expect(saveBtn).toBeVisible();
+      await expect(saveBtn).toBeDisabled();
+      const saveBox = await saveBtn.boundingBox();
+      expect(saveBox).not.toBeNull();
+      expect(saveBox!.y + saveBox!.height).toBeLessThanOrEqual(80);
+      expect(saveBox!.x + saveBox!.width).toBeLessThanOrEqual(vp.width + 1);
 
       await assertNoHorizontalOverflow(page, vp.width);
 
@@ -249,28 +260,8 @@ for (const vp of VIEWPORTS) {
         expect(scrollHeight).toBeLessThanOrEqual(vp.height + 2);
       }
 
-      // Open Round Entry sheet and verify it fits cleanly inside the viewport once settled
-      await page.getByRole('button', { name: /Score Round 4/ }).click();
-      await expect(page.getByRole('heading', { name: 'Score Round 4' })).toBeVisible();
-
-      await expect
-        .poll(async () => {
-          const box = await page.locator('.animate-sheet-up').boundingBox();
-          return box
-            ? box.y >= 0 &&
-                box.y + box.height <= vp.height + 1 &&
-                box.x + box.width <= vp.width + 1
-            : false;
-        })
-        .toBe(true);
-
-      const saveBtn = page.getByRole('button', { name: /Enter 4 more scores/ });
-      const saveBox = await saveBtn.boundingBox();
-      expect(saveBox).not.toBeNull();
-      expect(saveBox!.y + saveBox!.height).toBeLessThanOrEqual(vp.height + 1);
-
-      // Open a Quickpick score grid and verify the popup clamps inside the viewport
-      await page.locator('.swoop-qp .time-selector-trigger').first().click();
+      // Tap a player card directly (no mode switch needed) to open Quickpick and verify clamping
+      await page.getByRole('button', { name: 'Enter score for Alex' }).click();
       const popup = page.locator('.swoop-qp.time-grid-popup').first();
       await expect(popup).toBeVisible();
       const popupBox = await popup.boundingBox();
@@ -279,14 +270,14 @@ for (const vp of VIEWPORTS) {
       expect(popupBox!.y).toBeGreaterThanOrEqual(0);
       expect(popupBox!.x + popupBox!.width).toBeLessThanOrEqual(vp.width + 1);
       expect(popupBox!.y + popupBox!.height).toBeLessThanOrEqual(vp.height + 1);
-      // Select a score to close popup cleanly
-      await popup.locator('.time-slot').first().click();
 
-      // Switch to Swoop Cards mode and verify bottom dock + Save button still fit
-      await page.getByRole('button', { name: 'Swoop Cards' }).click();
-      const cardsSaveBox = await page.getByRole('button', { name: /Enter 3 more scores/ }).boundingBox();
-      expect(cardsSaveBox).not.toBeNull();
-      expect(cardsSaveBox!.y + cardsSaveBox!.height).toBeLessThanOrEqual(vp.height + 1);
+      // Select a score and verify player card updates inline and Cancel appears
+      await popup.getByRole('option', { name: 'Select 25', exact: true }).click();
+      await expect(popup).toBeHidden();
+      await expect(page.getByRole('heading', { name: 'Round 4 Scores' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Enter score for Alex' })).toContainText('+25');
+      await expect(page.getByRole('button', { name: 'Enter score for Alex' })).toContainText('90');
 
       await assertNoHorizontalOverflow(page, vp.width);
     });
@@ -340,7 +331,7 @@ test('resets current game on Setup screen without clearing saved or selected pla
   // Active game card disappears, but all 4 players remain saved and selected
   await expect(page.getByText(/Game in Progress/)).toBeHidden();
   await expect(page.getByText('Saved Roster (4)')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Start Game \(4 Players\)/ })).toBeEnabled();
+  await expect(page.getByRole('button', { name: /Start(?: Game)? \(4\)/ })).toBeEnabled();
 });
 
 test('dynamically adapts root scale and layout on orientation / resize change', async ({ page }) => {
@@ -381,4 +372,129 @@ test('applies saved dark theme immediately on load and aligns landscape breakpoi
     fontSize: parseFloat(getComputedStyle(document.documentElement).fontSize),
   }));
   expect(meta).toEqual({ hasDark: true, cls: 'tablet-landscape', fontSize: 13 });
+});
+
+test('inline score entry updates totals live, assumes last remaining player as winner, and saves round', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await seedStorage(page, SEEDED_GAME_STATE);
+  await page.goto('/');
+
+  const saveBtn = page.getByRole('button', { name: 'Save Scores' });
+  await expect(saveBtn).toBeDisabled();
+
+  // Enter scores directly for 3 of 4 players (leaving Jordan blank)
+  await page.getByRole('button', { name: 'Enter score for Alex' }).click();
+  await page.getByRole('option', { name: 'Select 20', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Enter score for Alex' })).toContainText('85');
+  await expect(saveBtn).toBeDisabled();
+
+  await page.getByRole('button', { name: 'Enter score for Sam' }).click();
+  await page.getByRole('option', { name: 'Select 35', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Enter score for Sam' })).toContainText('125');
+  await expect(saveBtn).toBeDisabled();
+
+  await page.getByRole('button', { name: 'Enter score for Casey' }).click();
+  await page.getByRole('option', { name: 'Select 15', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Enter score for Casey' })).toContainText('130');
+
+  // Jordan is the only player left and is automatically assumed to be the winner (0 ★)
+  await expect(page.getByRole('status')).toContainText('Jordan assumed winner (0 ★)');
+  const jordanCard = page.getByRole('button', { name: 'Enter score for Jordan' });
+  await expect(jordanCard).toContainText('Assumed winner');
+  await expect(jordanCard).toContainText('0 ★');
+  await expect(saveBtn).toBeEnabled();
+
+  // Save Scores commits Round 4 and resets Save Scores to disabled until next round drafts
+  await saveBtn.click();
+  await expect(page.getByText('After Round 4')).toBeVisible();
+  await expect(saveBtn).toBeDisabled();
+
+  const round4Row = page.locator('section[aria-label="Round History"] tbody tr').nth(3);
+  await expect(round4Row).toContainText('4');
+  await expect(round4Row).toContainText('20');
+  await expect(round4Row).toContainText('35');
+  await expect(round4Row).toContainText('0 ★');
+  await expect(round4Row).toContainText('15');
+});
+
+test('inline score entry switches smoothly between players, guards explicit 0, and supports cancel', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await seedStorage(page, SEEDED_GAME_STATE);
+  await page.goto('/');
+
+  const saveBtn = page.getByRole('button', { name: 'Save Scores' });
+
+  // Open Alex then click directly on Sam to switch active player
+  await page.getByRole('button', { name: 'Enter score for Alex' }).click();
+  await expect(page.locator('.swoop-qp.time-grid-popup')).toBeVisible();
+  await page.getByRole('button', { name: 'Enter score for Sam' }).click();
+  await expect(page.locator('.swoop-qp.time-grid-popup')).toBeVisible();
+  await page.getByRole('option', { name: 'Select 0', exact: true }).click();
+
+  // Enter Alex and Jordan, leaving Casey blank: because Sam already has 0, Casey is NOT assumed winner
+  await page.getByRole('button', { name: 'Enter score for Alex' }).click();
+  await page.getByRole('option', { name: 'Select 30', exact: true }).click();
+  await page.getByRole('button', { name: 'Enter score for Jordan' }).click();
+  await page.getByRole('option', { name: 'Select 25', exact: true }).click();
+  await expect(saveBtn).toBeDisabled();
+
+  // Enter Casey's score -> Save Scores becomes enabled
+  await page.getByRole('button', { name: 'Enter score for Casey' }).click();
+  await page.getByRole('option', { name: 'Select 40', exact: true }).click();
+  await expect(saveBtn).toBeEnabled();
+
+  // Cancel discards drafts and returns to clean scoreboard
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByText('After Round 3')).toBeVisible();
+  await expect(saveBtn).toBeDisabled();
+});
+
+test('shows confetti celebration, then prompts to start a new game and resets scores on Yes', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await seedStorage(page, SEEDED_GAME_STATE);
+  await page.goto('/');
+
+  // Enter Round 4 where Casey busts past 300 (115 + 200 = 315) and Alex is assumed winner (65)
+  await page.getByRole('button', { name: 'Enter score for Sam' }).click();
+  await page.getByRole('option', { name: 'Select 20', exact: true }).click();
+  await page.getByRole('button', { name: 'Enter score for Jordan' }).click();
+  await page.getByRole('option', { name: 'Select 30', exact: true }).click();
+  await page.getByRole('button', { name: 'Enter score for Casey' }).click();
+  await page.getByRole('option', { name: 'Select 200', exact: true }).click();
+
+  await page.getByRole('button', { name: 'Save Scores' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Alex wins!' })).toBeVisible();
+  await expect(page.getByTestId('confetti-canvas')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Replay confetti and applause' })).toBeVisible();
+  await assertNoHorizontalOverflow(page, 768);
+
+  // Dialog does not appear before confetti + 10s applause finish
+  await page.clock.runFor(5000);
+  await expect(page.getByRole('dialog', { name: 'Start a new game?' })).toBeHidden();
+
+  // After confetti and 10s applause finish, "Start a new game?" dialog appears
+  await page.clock.runFor(6000);
+  const dialog = page.getByRole('dialog', { name: 'Start a new game?' });
+  await expect(dialog).toBeVisible();
+
+  // Clicking Yes resets to the original players with all scores zeroed out
+  await dialog.getByRole('button', { name: 'Yes' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'New Game' })).toBeVisible();
+  await expect(page.getByText('Ready for Round 1')).toBeVisible();
+
+  const cards = page.locator('section[aria-label="Running Tally"] > div > div');
+  expect(await cards.count()).toBe(4);
+  for (const name of ['Alex', 'Sam', 'Jordan', 'Casey']) {
+    const card = cards.filter({ hasText: name });
+    await expect(card).toContainText('0');
+  }
 });

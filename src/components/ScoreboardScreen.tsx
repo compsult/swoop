@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowUpDown,
+  Check,
   Flag,
   Moon,
   MoreHorizontal,
-  Plus,
   RotateCcw,
   Sparkles,
   Sun,
@@ -15,12 +15,18 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import { computeStandings, hexToRgba } from '../lib/scoring';
-import { TARGET_SCORE_ITEMS } from '../lib/swoopOptions';
+import {
+  DEFAULT_APPLAUSE_DURATION_SEC,
+  playApplauseSound,
+  primeCelebrationAudio,
+  type ApplausePlayback,
+} from '../lib/celebrationAudio';
+import { computeStandings, hexToRgba, resolveRoundDraft } from '../lib/scoring';
+import { SWOOP_SCORE_ITEMS, TARGET_SCORE_ITEMS } from '../lib/swoopOptions';
 import { QuickpickSelector } from '../quickpick';
+import { ConfettiBurst } from './ConfettiBurst';
 import { EditScoreModal } from './EditScoreModal';
 import { PlayerAvatar } from './PlayerAvatar';
-import { RoundEntrySheet } from './RoundEntrySheet';
 import type { ActiveGame, RosterPlayer } from '../types';
 
 interface ScoreboardScreenProps {
@@ -59,7 +65,16 @@ export function ScoreboardScreen({
   onRemovePlayerFromGame,
 }: ScoreboardScreenProps) {
   const [sortMode, setSortMode] = useState<SortMode>('rank');
-  const [showRoundSheet, setShowRoundSheet] = useState(false);
+  const [scoreDrafts, setScoreDrafts] = useState<Record<string, string>>({});
+  const [activePlayerId, setActivePlayerId] = useState<string | null>(null);
+  const justClosedPlayerIdRef = useRef<string | null>(null);
+  const [confettiBurstKey, setConfettiBurstKey] = useState(0);
+  const [showNewGamePrompt, setShowNewGamePrompt] = useState(false);
+  const applauseRef = useRef<ApplausePlayback | null>(null);
+  const applauseTimerRef = useRef<number | null>(null);
+  const celebrationPromptPendingRef = useRef(false);
+  const confettiDoneRef = useRef(true);
+  const applauseDoneRef = useRef(true);
   const [showMenu, setShowMenu] = useState(false);
   const [editingCell, setEditingCell] = useState<{
     roundId: string;
@@ -83,6 +98,81 @@ export function ScoreboardScreen({
   );
   const [customGoalError, setCustomGoalError] = useState<string | null>(null);
   const [confirmRemovePlayerId, setConfirmRemovePlayerId] = useState<string | null>(null);
+
+  const maybeShowNewGamePrompt = useCallback(() => {
+    if (
+      celebrationPromptPendingRef.current &&
+      confettiDoneRef.current &&
+      applauseDoneRef.current
+    ) {
+      celebrationPromptPendingRef.current = false;
+      setShowNewGamePrompt(true);
+    }
+  }, []);
+
+  const triggerCelebration = useCallback(
+    (options?: { promptNewGameAfter?: boolean }) => {
+      applauseRef.current?.stop();
+      if (applauseTimerRef.current !== null) {
+        window.clearTimeout(applauseTimerRef.current);
+        applauseTimerRef.current = null;
+      }
+
+      celebrationPromptPendingRef.current = Boolean(options?.promptNewGameAfter);
+      confettiDoneRef.current = false;
+      applauseDoneRef.current = false;
+
+      setConfettiBurstKey((k) => k + 1);
+      applauseRef.current = playApplauseSound(DEFAULT_APPLAUSE_DURATION_SEC);
+
+      applauseTimerRef.current = window.setTimeout(() => {
+        applauseTimerRef.current = null;
+        applauseDoneRef.current = true;
+        maybeShowNewGamePrompt();
+      }, DEFAULT_APPLAUSE_DURATION_SEC * 1000);
+    },
+    [maybeShowNewGamePrompt]
+  );
+
+  const stopCelebration = useCallback(() => {
+    applauseRef.current?.stop();
+    applauseRef.current = null;
+    if (applauseTimerRef.current !== null) {
+      window.clearTimeout(applauseTimerRef.current);
+      applauseTimerRef.current = null;
+    }
+    celebrationPromptPendingRef.current = false;
+    confettiDoneRef.current = true;
+    applauseDoneRef.current = true;
+    setConfettiBurstKey(0);
+    setShowNewGamePrompt(false);
+  }, []);
+
+  useEffect(() => {
+    setScoreDrafts({});
+    setActivePlayerId(null);
+    stopCelebration();
+  }, [game.id, stopCelebration]);
+
+  useEffect(() => {
+    return () => {
+      applauseRef.current?.stop();
+      applauseRef.current = null;
+      if (applauseTimerRef.current !== null) {
+        window.clearTimeout(applauseTimerRef.current);
+        applauseTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!showNewGamePrompt) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowNewGamePrompt(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showNewGamePrompt]);
 
   useEffect(() => {
     if (!showMenu) return;
@@ -110,11 +200,103 @@ export function ScoreboardScreen({
     [game.players]
   );
 
+  const playerIds = useMemo(() => game.players.map((p) => p.id), [game.players]);
+
+  const draftResolution = useMemo(
+    () => resolveRoundDraft(playerIds, scoreDrafts),
+    [playerIds, scoreDrafts]
+  );
+
+  const assumedWinnerPlayer = useMemo(
+    () =>
+      draftResolution.assumedWinnerId
+        ? game.players.find((p) => p.id === draftResolution.assumedWinnerId) ?? null
+        : null,
+    [draftResolution.assumedWinnerId, game.players]
+  );
+
+  const hasAnyDraft = Object.keys(scoreDrafts).length > 0;
+
+  const handleClearDrafts = () => {
+    setScoreDrafts({});
+    setActivePlayerId(null);
+  };
+
+  const handleSaveScores = () => {
+    if (!draftResolution.canSave) return;
+    primeCelebrationAudio();
+    onAddRound(draftResolution.resolvedScores, draftResolution.wentOutIds);
+    setScoreDrafts({});
+    setActivePlayerId(null);
+  };
+
+  const handlePlayerCardSelect = (playerId: string) => {
+    if (justClosedPlayerIdRef.current === playerId) {
+      justClosedPlayerIdRef.current = null;
+      return;
+    }
+    justClosedPlayerIdRef.current = null;
+    setActivePlayerId(playerId);
+  };
+
+  const handleQuickpickClose = (
+    playerId: string,
+    reason: 'outside' | 'escape' | 'toggle' | 'tab'
+  ) => {
+    setActivePlayerId((prev) => (prev === playerId ? null : prev));
+    if (reason === 'outside') {
+      justClosedPlayerIdRef.current = playerId;
+      const clear = () => {
+        window.setTimeout(() => {
+          if (justClosedPlayerIdRef.current === playerId) {
+            justClosedPlayerIdRef.current = null;
+          }
+        }, 0);
+      };
+      window.addEventListener('pointerup', clear, { once: true });
+      window.addEventListener('pointercancel', clear, { once: true });
+    }
+  };
+
+  const handleInlineQuickpickChange = (
+    playerId: string,
+    selected: { value: string | null } | string | null
+  ) => {
+    const val = typeof selected === 'string' ? selected : selected?.value ?? null;
+    if (val === null || val === '') {
+      setScoreDrafts((prev) => {
+        const next = { ...prev };
+        delete next[playerId];
+        return next;
+      });
+      return;
+    }
+    setScoreDrafts((prev) => ({ ...prev, [playerId]: val }));
+    setActivePlayerId((prev) => (prev === playerId ? null : prev));
+  };
+
   const targetHit = useMemo(
     () => game.rounds.length > 0 && standings.some((s) => s.isBusted),
     [game.rounds.length, standings]
   );
   const showGameOverCard = game.finished || (targetHit && !game.continuedPastTarget);
+  const isGameWon = showGameOverCard && game.rounds.length > 0;
+
+  const prevWinStateRef = useRef<{ gameId: string; won: boolean }>({
+    gameId: game.id,
+    won: isGameWon,
+  });
+
+  useEffect(() => {
+    const prev = prevWinStateRef.current;
+    const sameGame = prev.gameId === game.id;
+    if (isGameWon && (!sameGame || !prev.won)) {
+      triggerCelebration({ promptNewGameAfter: true });
+    } else if (!isGameWon && prev.won) {
+      stopCelebration();
+    }
+    prevWinStateRef.current = { gameId: game.id, won: isGameWon };
+  }, [game.id, isGameWon, triggerCelebration, stopCelebration]);
 
   const winners = useMemo(() => standings.filter((s) => s.rank === 1), [standings]);
   const highestScore = useMemo(
@@ -142,19 +324,23 @@ export function ScoreboardScreen({
             type="button"
             onClick={onGoToSetup}
             aria-label="Back to setup"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-stone-200 bg-white text-slate-700 shadow-2xs hover:bg-stone-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-stone-200 bg-white text-slate-700 shadow-2xs hover:bg-stone-100 sm:h-10 sm:w-10 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
-            <ArrowLeft className="h-5 w-5" />
+            <ArrowLeft className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
           </button>
           <div className="min-w-0">
-            <h1 className="truncate text-base font-bold text-slate-900 dark:text-white">
-              {game.rounds.length === 0 ? 'New Game' : `After Round ${game.rounds.length}`}
+            <h1 className="truncate text-sm font-bold text-slate-900 sm:text-base dark:text-white">
+              {hasAnyDraft
+                ? `Round ${nextRoundNum} Scores`
+                : game.rounds.length === 0
+                  ? 'New Game'
+                  : `After Round ${game.rounds.length}`}
             </h1>
             <div className="mt-0.5 flex items-center gap-1.5">
               <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-800 dark:bg-violet-950 dark:text-violet-300">
                 {game.targetScore ? `Goal ${game.targetScore}` : 'Unlimited'}
               </span>
-              <span className="truncate text-xs text-slate-500 dark:text-slate-400">
+              <span className="hidden truncate text-xs text-slate-500 min-[420px]:inline dark:text-slate-400">
                 Low wins
               </span>
             </div>
@@ -162,53 +348,76 @@ export function ScoreboardScreen({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          {hasAnyDraft && (
+            <button
+              type="button"
+              onClick={handleClearDrafts}
+              className="inline-flex h-9 items-center justify-center rounded-xl border border-stone-300 bg-white px-2.5 text-xs font-bold text-slate-700 shadow-2xs transition hover:bg-stone-100 active:scale-95 sm:h-10 sm:px-3.5 sm:text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              Cancel
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => setSortMode((m) => (m === 'rank' ? 'table' : 'rank'))}
-            className="inline-flex h-10 items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50/80 px-2.5 text-sm font-semibold text-indigo-800 shadow-2xs hover:bg-indigo-100 dark:border-indigo-800/70 dark:bg-indigo-950/60 dark:text-indigo-200 dark:hover:bg-indigo-950"
+            disabled={!draftResolution.canSave}
+            onClick={handleSaveScores}
+            className="inline-flex h-9 items-center gap-1 rounded-xl bg-emerald-600 px-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 active:scale-95 disabled:bg-stone-200 disabled:text-stone-400 disabled:shadow-none sm:h-10 sm:px-3.5 sm:text-sm dark:bg-emerald-600 dark:hover:bg-emerald-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
           >
-            <ArrowUpDown className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-            {sortMode === 'rank' ? 'Rank' : 'Table'}
+            <Check className="h-4 w-4" />
+            Save Scores
           </button>
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label={isDark ? 'Light mode' : 'Dark mode'}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-slate-600 shadow-2xs hover:bg-stone-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-          >
-            {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setLatePlayerMode('none');
-              setConfirmRemovePlayerId(null);
-              setCustomGoalError(null);
-              const isCustom =
-                game.targetScore !== null &&
-                game.targetScore !== 300 &&
-                game.targetScore !== 500;
-              setShowCustomGoal(isCustom);
-              setCustomGoalInput(isCustom ? String(game.targetScore) : '250');
-              setShowMenu(true);
-            }}
-            aria-label="Game menu"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 bg-white text-slate-700 shadow-2xs hover:bg-stone-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-          >
-            <MoreHorizontal className="h-5 w-5" />
-          </button>
+          {!hasAnyDraft && (
+            <>
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                aria-label={isDark ? 'Light mode' : 'Dark mode'}
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-stone-200 bg-white text-slate-600 shadow-2xs hover:bg-stone-100 sm:h-10 sm:w-10 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                {isDark ? <Sun className="h-4.5 w-4.5 sm:h-5 sm:w-5" /> : <Moon className="h-4.5 w-4.5 sm:h-5 sm:w-5" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLatePlayerMode('none');
+                  setConfirmRemovePlayerId(null);
+                  setCustomGoalError(null);
+                  const isCustom =
+                    game.targetScore !== null &&
+                    game.targetScore !== 300 &&
+                    game.targetScore !== 500;
+                  setShowCustomGoal(isCustom);
+                  setCustomGoalInput(isCustom ? String(game.targetScore) : '250');
+                  setShowMenu(true);
+                }}
+                aria-label="Game menu"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-stone-200 bg-white text-slate-700 shadow-2xs hover:bg-stone-100 sm:h-10 sm:w-10 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                <MoreHorizontal className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
+              </button>
+            </>
+          )}
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 space-y-4 px-3.5 pt-3 pb-24 sm:px-5 sm:pt-4">
+      <main className="flex-1 space-y-3.5 px-3.5 pt-3 pb-6 sm:space-y-4 sm:px-5 sm:pt-4">
         {/* Game Over / Winner Card */}
-        {showGameOverCard && game.rounds.length > 0 && (
+        {isGameWon && (
           <section className="rounded-3xl border border-amber-300/90 bg-gradient-to-br from-amber-50 via-white to-teal-50 p-5 shadow-sm dark:border-amber-500/40 dark:from-amber-950/40 dark:via-slate-900 dark:to-teal-950/40">
             <div className="flex items-start gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-amber-950 shadow-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  primeCelebrationAudio();
+                  triggerCelebration();
+                }}
+                title="Replay confetti & applause"
+                aria-label="Replay confetti and applause"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-amber-950 shadow-xs transition hover:scale-105 hover:bg-amber-300 active:scale-95"
+              >
                 <Trophy className="h-6 w-6" />
-              </div>
+              </button>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
                   {targetHit && game.targetScore
@@ -258,38 +467,129 @@ export function ScoreboardScreen({
 
         {/* Standings + Round History (stacked vertically across all viewports) */}
         <div className="space-y-4">
+        {(!isGameWon || hasAnyDraft) && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`flex items-center justify-between gap-3 rounded-2xl px-4 py-2.5 text-white shadow-md transition ${
+              draftResolution.canSave
+                ? 'bg-gradient-to-r from-emerald-600 to-emerald-500 ring-2 ring-emerald-400/40 dark:from-emerald-600 dark:to-teal-600'
+                : 'bg-gradient-to-r from-teal-700 to-indigo-700 ring-2 ring-teal-500/30 dark:from-teal-600 dark:to-indigo-600'
+            }`}
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/20">
+                <Sparkles className="h-5 w-5 text-white" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-base font-extrabold leading-tight sm:text-lg">
+                  {assumedWinnerPlayer
+                    ? `${assumedWinnerPlayer.name} assumed winner (0 ★)`
+                    : draftResolution.canSave
+                      ? 'All scores entered!'
+                      : draftResolution.remainingPlayerIds.length === 1
+                        ? `Tap ${game.players.find((p) => p.id === draftResolution.remainingPlayerIds[0])?.name ?? 'last player'} to enter score`
+                        : 'Tap a player to enter score'}
+                </p>
+                <p className="mt-0.5 text-xs font-semibold text-white/90 sm:text-sm">
+                  {assumedWinnerPlayer || draftResolution.canSave
+                    ? 'Tap Save Scores above to record this round'
+                    : draftResolution.remainingPlayerIds.length === 1
+                      ? '1 score remaining before saving'
+                      : 'Leave the round winner blank (auto 0 ★)'}
+                </p>
+              </div>
+            </div>
+            <span className="tabular-nums shrink-0 rounded-xl bg-white/20 px-2.5 py-1 text-xs font-extrabold tracking-wide text-white sm:text-sm">
+              Round {nextRoundNum}
+            </span>
+          </div>
+        )}
+
         {/* Standings / Running Tally Cards */}
         <section aria-label="Running Tally">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Standings
+            </h2>
+            <button
+              type="button"
+              onClick={() => setSortMode((m) => (m === 'rank' ? 'table' : 'rank'))}
+              className="inline-flex h-7 items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/80 px-2 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 dark:border-indigo-800/70 dark:bg-indigo-950/60 dark:text-indigo-200 dark:hover:bg-indigo-950"
+            >
+              <ArrowUpDown className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+              {sortMode === 'rank' ? 'Rank' : 'Table'}
+            </button>
+          </div>
           <div
             className={`grid grid-cols-1 gap-2.5 ${
               orderedStandings.length >= 4 ? 'min-[600px]:grid-cols-2' : ''
             }`}
           >
             {orderedStandings.map((entry) => {
-              const progressColor = entry.isBusted
+              const isActive = activePlayerId === entry.player.id;
+              const draftRaw = scoreDrafts[entry.player.id];
+              const hasDraft = draftRaw !== undefined && draftRaw !== '';
+              const isAssumedWinner =
+                hasAnyDraft && draftResolution.assumedWinnerId === entry.player.id;
+              const enteredScore = hasDraft
+                ? (draftResolution.resolvedScores[entry.player.id] ?? 0)
+                : isAssumedWinner
+                  ? 0
+                  : null;
+              const displayTotal =
+                enteredScore !== null ? entry.total + enteredScore : entry.total;
+              const displayBusted =
+                game.targetScore !== null && displayTotal >= game.targetScore;
+              const displayProgressPct =
+                game.targetScore !== null && game.targetScore > 0
+                  ? Math.min(100, Math.round((displayTotal / game.targetScore) * 100))
+                  : 0;
+
+              const progressColor = displayBusted
                 ? '#e11d48'
-                : entry.progressPct >= 90
+                : displayProgressPct >= 90
                   ? '#f43f5e'
-                  : entry.progressPct >= 75
+                  : displayProgressPct >= 75
                     ? '#f59e0b'
                     : entry.player.color;
+
+              const ringClass = isActive
+                ? 'ring-2 ring-teal-500 dark:ring-teal-400'
+                : isAssumedWinner
+                  ? 'ring-2 ring-emerald-500/80 dark:ring-emerald-400/70'
+                  : hasDraft
+                    ? 'ring-1 ring-teal-500/50 dark:ring-teal-400/40'
+                    : entry.isLeader && !displayBusted
+                      ? 'ring-2 ring-amber-400/70 hover:ring-teal-400/70 dark:ring-amber-400/50'
+                      : 'hover:ring-2 hover:ring-teal-400/60 dark:hover:ring-teal-500/50';
 
               return (
                 <div
                   key={entry.player.id}
+                  role={!isActive ? 'button' : undefined}
+                  tabIndex={!isActive ? 0 : undefined}
+                  aria-label={!isActive ? `Enter score for ${entry.player.name}` : undefined}
+                  onClick={!isActive ? () => handlePlayerCardSelect(entry.player.id) : undefined}
+                  onKeyDown={
+                    !isActive
+                      ? (e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handlePlayerCardSelect(entry.player.id);
+                          }
+                        }
+                      : undefined
+                  }
                   style={{
                     backgroundColor: hexToRgba(entry.player.color, isDark ? 0.2 : 0.1),
-                    borderColor: entry.isBusted
+                    borderColor: displayBusted
                       ? isDark
                         ? 'rgba(244, 63, 94, 0.7)'
                         : 'rgba(225, 29, 72, 0.55)'
                       : hexToRgba(entry.player.color, isDark ? 0.45 : 0.32),
                   }}
-                  className={`relative overflow-hidden rounded-2xl border p-3 pl-4 shadow-2xs transition ${
-                    entry.isLeader && !entry.isBusted
-                      ? 'ring-2 ring-amber-400/70 dark:ring-amber-400/50'
-                      : ''
-                  }`}
+                  className={`relative cursor-pointer select-none overflow-hidden rounded-2xl border p-3 pl-4 shadow-2xs transition ${ringClass}`}
                 >
                   <span
                     aria-hidden="true"
@@ -311,39 +611,105 @@ export function ScoreboardScreen({
                           <p className="truncate text-base font-bold text-slate-900 dark:text-white">
                             {entry.player.name}
                           </p>
-                          {entry.isBusted && game.targetScore && (
+                          {displayBusted && game.targetScore && (
                             <span className="rounded-md bg-rose-600 px-1.5 py-0.5 text-xs font-bold text-white">
                               {game.targetScore}+
                             </span>
                           )}
                         </div>
                         <div className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
-                          <span>Seat {entry.player.seatIndex + 1}</span>
-                          {entry.player.startingScore > 0 && (
-                            <span>· Started +{entry.player.startingScore}</span>
+                          {isActive ? (
+                            <span className="tabular-nums">Current: {entry.total}</span>
+                          ) : isAssumedWinner ? (
+                            <span className="font-bold text-emerald-700 dark:text-emerald-300">
+                              Assumed winner
+                            </span>
+                          ) : hasDraft && enteredScore === 0 ? (
+                            <span className="font-bold text-emerald-700 dark:text-emerald-300">
+                              Round winner
+                            </span>
+                          ) : hasDraft ? (
+                            <span className="tabular-nums">Was {entry.total}</span>
+                          ) : hasAnyDraft ? (
+                            <span className="font-semibold text-teal-700 dark:text-teal-300">
+                              Tap to enter score
+                            </span>
+                          ) : (
+                            <>
+                              <span>Seat {entry.player.seatIndex + 1}</span>
+                              {entry.player.startingScore > 0 && (
+                                <span>· Started +{entry.player.startingScore}</span>
+                              )}
+                            </>
                           )}
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-2">
-                      {entry.lastRoundScore !== null && (
-                        <span
-                          className={`tabular-nums rounded-lg px-2 py-0.5 text-xs font-bold sm:text-sm ${
-                            entry.lastRoundWentOut
-                              ? 'bg-emerald-600 text-white shadow-2xs dark:bg-emerald-500 dark:text-slate-950'
-                              : entry.lastRoundScore >= 50
-                                ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-300/80 dark:bg-amber-950/90 dark:text-amber-300 dark:ring-amber-700/60'
-                                : 'bg-white/80 text-slate-700 ring-1 ring-black/5 dark:bg-slate-900/75 dark:text-slate-200 dark:ring-white/10'
-                          }`}
-                        >
-                          {entry.lastRoundWentOut ? '0 ★' : `+${entry.lastRoundScore}`}
+                    {isActive ? (
+                      <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <QuickpickSelector
+                          className="swoop-qp"
+                          items={SWOOP_SCORE_ITEMS}
+                          selectedValue={hasDraft ? draftRaw : null}
+                          onTimeChange={(item) =>
+                            handleInlineQuickpickChange(entry.player.id, item)
+                          }
+                          onClose={(reason) => handleQuickpickClose(entry.player.id, reason)}
+                          autoOpen
+                          placeholder="Score"
+                          columns={5}
+                          width="104px"
+                          popupWidth="288px"
+                          filterMode="prefix-first"
+                          allowCustomNumeric
+                          fixedPopup
+                          inputMode="numeric"
+                        />
+                      </div>
+                    ) : hasAnyDraft ? (
+                      <div className="flex shrink-0 items-center gap-2">
+                        {enteredScore !== null ? (
+                          <span
+                            className={`tabular-nums rounded-lg px-2 py-0.5 text-xs font-bold sm:text-sm ${
+                              enteredScore === 0
+                                ? 'bg-emerald-600 text-white shadow-2xs dark:bg-emerald-500 dark:text-slate-950'
+                                : enteredScore >= 50
+                                  ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-300/80 dark:bg-amber-950/90 dark:text-amber-300 dark:ring-amber-700/60'
+                                  : 'bg-teal-600 text-white shadow-2xs dark:bg-teal-500 dark:text-slate-950'
+                            }`}
+                          >
+                            {enteredScore === 0 ? '0 ★' : `+${enteredScore}`}
+                          </span>
+                        ) : (
+                          <span className="rounded-lg border border-dashed border-teal-500/60 bg-white/75 px-2 py-0.5 text-xs font-bold text-teal-700 dark:border-teal-400/50 dark:bg-slate-900/70 dark:text-teal-300">
+                            + ?
+                          </span>
+                        )}
+                        <span className="tabular-nums min-w-[40px] text-right text-2xl font-extrabold text-slate-900 sm:text-3xl dark:text-white">
+                          {displayTotal}
                         </span>
-                      )}
-                      <span className="tabular-nums min-w-[40px] text-right text-2xl font-extrabold text-slate-900 sm:text-3xl dark:text-white">
-                        {entry.total}
-                      </span>
-                    </div>
+                      </div>
+                    ) : (
+                      <div className="flex shrink-0 items-center gap-2">
+                        {entry.lastRoundScore !== null && (
+                          <span
+                            className={`tabular-nums rounded-lg px-2 py-0.5 text-xs font-bold sm:text-sm ${
+                              entry.lastRoundWentOut
+                                ? 'bg-emerald-600 text-white shadow-2xs dark:bg-emerald-500 dark:text-slate-950'
+                                : entry.lastRoundScore >= 50
+                                  ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-300/80 dark:bg-amber-950/90 dark:text-amber-300 dark:ring-amber-700/60'
+                                  : 'bg-white/80 text-slate-700 ring-1 ring-black/5 dark:bg-slate-900/75 dark:text-slate-200 dark:ring-white/10'
+                            }`}
+                          >
+                            {entry.lastRoundWentOut ? '0 ★' : `+${entry.lastRoundScore}`}
+                          </span>
+                        )}
+                        <span className="tabular-nums min-w-[40px] text-right text-2xl font-extrabold text-slate-900 sm:text-3xl dark:text-white">
+                          {entry.total}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   {game.targetScore !== null && (
@@ -351,7 +717,7 @@ export function ScoreboardScreen({
                       <div
                         className="h-full rounded-full transition-all duration-300"
                         style={{
-                          width: `${Math.max(entry.total > 0 ? 3 : 0, entry.progressPct)}%`,
+                          width: `${Math.max(displayTotal > 0 ? 3 : 0, displayProgressPct)}%`,
                           backgroundColor: progressColor,
                         }}
                       />
@@ -381,7 +747,7 @@ export function ScoreboardScreen({
                   Ready for Round 1
                 </p>
                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                  Tap <strong>+ Score Round 1</strong> below when the first hand wraps up.
+                  Tap any player above when the first hand wraps up.
                 </p>
               </div>
             </div>
@@ -400,7 +766,7 @@ export function ScoreboardScreen({
                   <thead>
                     <tr className="border-b border-indigo-200/80 bg-indigo-50/80 text-sm font-bold text-indigo-900 dark:border-indigo-900/60 dark:bg-indigo-950/50 dark:text-indigo-200">
                       <th className="sticky left-0 z-10 bg-indigo-50 px-3 py-2 text-left dark:bg-indigo-950">
-                        Rd
+                        Round
                       </th>
                       {tableOrderPlayers.map((p) => (
                         <th key={p.id} className="min-w-[68px] px-2.5 py-2 text-right">
@@ -495,31 +861,71 @@ export function ScoreboardScreen({
         </div>
       </main>
 
-      {/* Sticky Bottom CTA */}
-      <div className="pb-safe fixed right-0 bottom-0 left-0 z-20 border-t border-stone-200/90 bg-stone-50/95 px-4 pt-2.5 backdrop-blur-md sm:px-5 dark:border-slate-800/90 dark:bg-slate-950/95">
-        <div className="mx-auto max-w-lg min-[600px]:max-w-2xl">
-          <button
-            type="button"
-            onClick={() => setShowRoundSheet(true)}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3 text-base font-bold text-white shadow-md transition hover:bg-emerald-700 active:scale-[0.99] sm:text-lg dark:bg-emerald-600 dark:hover:bg-emerald-500"
-          >
-            <Plus className="h-5 w-5" />
-            Score Round {nextRoundNum}
-          </button>
-        </div>
-      </div>
+      {/* Confetti Celebration Overlay */}
+      <ConfettiBurst
+        burstKey={confettiBurstKey}
+        onComplete={() => {
+          setConfettiBurstKey(0);
+          confettiDoneRef.current = true;
+          maybeShowNewGamePrompt();
+        }}
+      />
 
-      {/* Round Entry Sheet */}
-      {showRoundSheet && (
-        <RoundEntrySheet
-          game={game}
-          isDark={isDark}
-          onSaveRound={(scores, wentOutIds) => {
-            onAddRound(scores, wentOutIds);
-            setShowRoundSheet(false);
-          }}
-          onClose={() => setShowRoundSheet(false)}
-        />
+      {/* Post-Celebration "Start a new game" Dialog */}
+      {showNewGamePrompt && isGameWon && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-3 backdrop-blur-xs sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="start-new-game-title"
+          onClick={() => setShowNewGamePrompt(false)}
+        >
+          <div
+            className="animate-sheet-up w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-amber-950 shadow-xs">
+                <Trophy className="h-6 w-6" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2
+                  id="start-new-game-title"
+                  className="text-lg font-extrabold text-slate-900 dark:text-white"
+                >
+                  Start a new game?
+                </h2>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                  {winners.length > 1
+                    ? `${winners.map((w) => w.player.name).join(' & ')} tied for the win!`
+                    : `${winners[0]?.player.name ?? 'Winner'} won!`}{' '}
+                  Reset all scores to 0 with the same players?
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setShowNewGamePrompt(false)}
+                className="flex-1 rounded-xl border border-stone-300 bg-white py-2.5 text-sm font-bold text-slate-700 transition hover:bg-stone-100 active:scale-[0.99] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              >
+                No
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowNewGamePrompt(false);
+                  onRematch();
+                }}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-emerald-700 active:scale-[0.99] dark:bg-emerald-600 dark:hover:bg-emerald-500"
+              >
+                <RotateCcw className="h-4 w-4" />
+                Yes
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Edit Cell Modal */}
@@ -530,6 +936,7 @@ export function ScoreboardScreen({
           initialScore={editingCell.score}
           initialWentOut={editingCell.wentOut}
           onSave={(score, wentOut) => {
+            primeCelebrationAudio();
             onEditRoundScore(editingCell.roundId, editingCell.playerId, score, wentOut);
             setEditingCell(null);
           }}
@@ -780,6 +1187,7 @@ export function ScoreboardScreen({
                     type="button"
                     disabled={game.rounds.length === 0}
                     onClick={() => {
+                      handleClearDrafts();
                       onUndoLastRound();
                       setShowMenu(false);
                     }}
@@ -802,6 +1210,7 @@ export function ScoreboardScreen({
                     <button
                       type="button"
                       onClick={() => {
+                        primeCelebrationAudio();
                         onFinishGame();
                         setShowMenu(false);
                       }}

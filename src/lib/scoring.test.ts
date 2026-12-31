@@ -5,6 +5,7 @@ import {
   DEFAULT_TARGET_SCORE,
   getInitials,
   isTargetReached,
+  resolveRoundDraft,
 } from './scoring';
 import type { ActiveGame } from '../types';
 
@@ -124,5 +125,73 @@ describe('Swoop scoring engine', () => {
     expect(getInitials('Alex')).toBe('AL');
     expect(getInitials('Sam Rivera')).toBe('SR');
     expect(getInitials('  ')).toBe('?');
+  });
+});
+
+describe('inline round draft resolution', () => {
+  const fourPlayers = ['p1', 'p2', 'p3', 'p4'];
+
+  it('requires scores until at most one player remains', () => {
+    const empty = resolveRoundDraft(fourPlayers, {});
+    expect(empty.canSave).toBe(false);
+    expect(empty.assumedWinnerId).toBeNull();
+    expect(empty.remainingPlayerIds).toEqual(fourPlayers);
+
+    const partial = resolveRoundDraft(fourPlayers, { p1: '35', p2: '50' });
+    expect(partial.canSave).toBe(false);
+    expect(partial.assumedWinnerId).toBeNull();
+    expect(partial.remainingPlayerIds).toEqual(['p3', 'p4']);
+  });
+
+  it('assumes the single remaining unentered player is the winner (0 pts)', () => {
+    const resolved = resolveRoundDraft(fourPlayers, { p1: '35', p2: '50', p4: '20' });
+    expect(resolved.canSave).toBe(true);
+    expect(resolved.assumedWinnerId).toBe('p3');
+    expect(resolved.remainingPlayerIds).toEqual([]);
+    expect(resolved.resolvedScores).toEqual({ p1: 35, p2: 50, p3: 0, p4: 20 });
+    expect(resolved.wentOutIds).toEqual(['p3']);
+  });
+
+  it('does not assume a second winner if another player explicitly entered 0', () => {
+    const resolved = resolveRoundDraft(fourPlayers, { p1: '0', p2: '50', p4: '20' });
+    expect(resolved.canSave).toBe(false);
+    expect(resolved.assumedWinnerId).toBeNull();
+    expect(resolved.remainingPlayerIds).toEqual(['p3']);
+  });
+
+  it('supports 2-player games with assumed winner and explicit 0', () => {
+    const assumed = resolveRoundDraft(['p1', 'p2'], { p1: '45' });
+    expect(assumed.canSave).toBe(true);
+    expect(assumed.assumedWinnerId).toBe('p2');
+    expect(assumed.resolvedScores).toEqual({ p1: 45, p2: 0 });
+    expect(assumed.wentOutIds).toEqual(['p2']);
+
+    const explicitZero = resolveRoundDraft(['p1', 'p2'], { p1: '0' });
+    expect(explicitZero.canSave).toBe(false);
+    expect(explicitZero.assumedWinnerId).toBeNull();
+    expect(explicitZero.remainingPlayerIds).toEqual(['p2']);
+  });
+
+  it('allows overriding all scores explicitly (with or without a 0)', () => {
+    const withZero = resolveRoundDraft(fourPlayers, {
+      p1: '0',
+      p2: '35',
+      p3: '65',
+      p4: '20',
+    });
+    expect(withZero.canSave).toBe(true);
+    expect(withZero.assumedWinnerId).toBeNull();
+    expect(withZero.wentOutIds).toEqual(['p1']);
+
+    const noZero = resolveRoundDraft(fourPlayers, {
+      p1: '10',
+      p2: '35',
+      p3: '65',
+      p4: '20',
+    });
+    expect(noZero.canSave).toBe(true);
+    expect(noZero.assumedWinnerId).toBeNull();
+    expect(noZero.wentOutIds).toEqual([]);
+    expect(noZero.resolvedScores).toEqual({ p1: 10, p2: 35, p3: 65, p4: 20 });
   });
 });

@@ -38,6 +38,10 @@ export interface QuickpickSelectorProps {
   fixedPopup?: boolean;
   /** Optional inputMode hint (e.g. 'numeric') */
   inputMode?: 'text' | 'numeric' | 'decimal';
+  /** Automatically open the popup on mount */
+  autoOpen?: boolean;
+  /** Called when the popup is dismissed without selecting an option */
+  onClose?: (reason: 'outside' | 'escape' | 'toggle' | 'tab') => void;
 }
 
 interface PopupPosition {
@@ -85,9 +89,11 @@ export default function QuickpickSelector({
   allowCustomNumeric = false,
   fixedPopup = false,
   inputMode = undefined,
+  autoOpen = false,
+  onClose = undefined,
 }: QuickpickSelectorProps) {
   const popupId = useId();
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(autoOpen && !disabled);
   const [filterText, setFilterText] = useState('');
   const [inputFocused, setInputFocused] = useState(false);
   const [touchCustomText, setTouchCustomText] = useState('');
@@ -159,14 +165,25 @@ export default function QuickpickSelector({
   const highlightedValue =
     filterText.trim() && filteredItems.length > 0 ? filteredItems[0].value : null;
 
-  const closePopup = useCallback((returnFocus = false) => {
-    setIsOpen(false);
-    setFilterText('');
-    setTouchCustomText('');
-    if (returnFocus && inputRef.current && !isCoarseTouchDevice()) {
-      inputRef.current.focus();
-    }
-  }, []);
+  const closePopup = useCallback(
+    (reason: 'outside' | 'escape' | 'toggle' | 'tab', returnFocus = false) => {
+      setIsOpen(false);
+      setFilterText('');
+      setTouchCustomText('');
+      if (returnFocus && inputRef.current && !isCoarseTouchDevice()) {
+        inputRef.current.focus();
+      }
+      onClose?.(reason);
+    },
+    [onClose]
+  );
+
+  // Focus input on mount when autoOpen is enabled on non-touch devices
+  useEffect(() => {
+    if (!autoOpen || disabled || isCoarseTouchDevice()) return;
+    const id = window.requestAnimationFrame(() => inputRef.current?.focus());
+    return () => window.cancelAnimationFrame(id);
+  }, [autoOpen, disabled]);
 
   const handleSelect = useCallback(
     (option: QuickpickOption) => {
@@ -315,13 +332,13 @@ export default function QuickpickSelector({
       if (!target) return;
       if (containerRef.current?.contains(target)) return;
       if (popupRef.current?.contains(target)) return;
-      closePopup(false);
+      closePopup('outside', false);
     };
 
     const handleKeyDown = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        closePopup(true);
+        closePopup('escape', true);
       }
     };
 
@@ -376,13 +393,14 @@ export default function QuickpickSelector({
 
   const handleTriggerClick = () => {
     if (disabled) return;
-    setIsOpen((prev) => {
-      const next = !prev;
-      if (next && !isTouch) {
+    if (isOpen) {
+      closePopup('toggle', false);
+    } else {
+      setIsOpen(true);
+      if (!isTouch) {
         window.requestAnimationFrame(() => inputRef.current?.focus());
       }
-      return next;
-    });
+    }
   };
 
   const handleInputKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -396,10 +414,10 @@ export default function QuickpickSelector({
     } else if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      closePopup(false);
+      closePopup('escape', false);
       inputRef.current?.blur();
     } else if (e.key === 'Tab') {
-      closePopup(false);
+      closePopup('tab', false);
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (!isOpen) setIsOpen(true);
@@ -414,13 +432,13 @@ export default function QuickpickSelector({
     const { key } = e;
     if (key === 'Tab') {
       // Allow natural Tab navigation and simply close the popup
-      closePopup(false);
+      closePopup('tab', false);
       return;
     }
     if (key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      closePopup(true);
+      closePopup('escape', true);
       return;
     }
     if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)) {
@@ -613,7 +631,7 @@ export default function QuickpickSelector({
             disabled={disabled}
             className="time-selector-input"
             value={inputFocused && !isTouch ? filterText : selectedLabel}
-            placeholder={placeholder ?? 'Select'}
+            placeholder={(inputFocused && selectedLabel) || placeholder || 'Select'}
             onClick={(e) => {
               if (!isTouch) {
                 e.stopPropagation();

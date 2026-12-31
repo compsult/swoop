@@ -128,6 +128,62 @@ export function isTargetReached(game: ActiveGame): boolean {
   return game.players.some((p) => calculatePlayerTotal(game, p.id) >= game.targetScore!);
 }
 
+export interface ResolvedRoundDraft {
+  /** Single remaining player assumed to have won the round (0 pts), if applicable */
+  assumedWinnerId: string | null;
+  /** Players who still need a score entered before the round can be saved */
+  remainingPlayerIds: string[];
+  /** True when the round has enough scores to save */
+  canSave: boolean;
+  /** Effective scores for all entered players plus any assumed winner */
+  resolvedScores: Record<string, number>;
+  /** Player IDs with 0 pts (explicit 0 or assumed winner) */
+  wentOutIds: string[];
+}
+
+/**
+ * Resolves inline draft scores for a round.
+ * If all players except one have entered a non-zero score, that last player
+ * is automatically assumed to be the round winner (0 points, went out).
+ */
+export function resolveRoundDraft(
+  playerIds: string[],
+  drafts: Record<string, string>
+): ResolvedRoundDraft {
+  const enteredScores: Record<string, number> = {};
+  const missingIds: string[] = [];
+
+  for (const id of playerIds) {
+    const raw = drafts[id];
+    if (raw !== undefined && raw !== '') {
+      enteredScores[id] = Math.max(0, parseInt(raw, 10) || 0);
+    } else {
+      missingIds.push(id);
+    }
+  }
+
+  const hasExplicitZero = Object.values(enteredScores).some((score) => score === 0);
+  const assumedWinnerId =
+    playerIds.length >= 2 && missingIds.length === 1 && !hasExplicitZero ? missingIds[0] : null;
+  const remainingPlayerIds = assumedWinnerId !== null ? [] : missingIds;
+
+  const resolvedScores: Record<string, number> = { ...enteredScores };
+  if (assumedWinnerId !== null) {
+    resolvedScores[assumedWinnerId] = 0;
+  }
+
+  const wentOutIds = playerIds.filter((id) => resolvedScores[id] === 0);
+  const canSave = playerIds.length >= 2 && remainingPlayerIds.length === 0;
+
+  return {
+    assumedWinnerId,
+    remainingPlayerIds,
+    canSave,
+    resolvedScores,
+    wentOutIds,
+  };
+}
+
 export function createCompletedGameRecord(game: ActiveGame): CompletedGame {
   const standings = computeStandings(game);
   return {
