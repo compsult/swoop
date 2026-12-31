@@ -34,7 +34,10 @@ const CONFETTI_COLORS = [
   '#ec4899', // pink
 ];
 
-const DURATION_MS = 3800;
+const DURATION_MS = 10_000;
+const ENCORE_BURST_TIMES_MS = [2600, 5200];
+const TRICKLE_END_MS = 7800;
+const TRICKLE_INTERVAL_MS = 140;
 
 export function ConfettiBurst({ burstKey, onComplete }: ConfettiBurstProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -84,7 +87,7 @@ export function ConfettiBurst({ burstKey, onComplete }: ConfettiBurstProps) {
     window.addEventListener('resize', resize);
 
     const shapes: Particle['shape'][] = ['rect', 'rect', 'ribbon', 'circle'];
-    const particles: Particle[] = [];
+    let particles: Particle[] = [];
 
     const spawnCannon = (originX: number, originY: number, angleCenter: number, count: number) => {
       for (let i = 0; i < count; i++) {
@@ -103,29 +106,72 @@ export function ConfettiBurst({ burstKey, onComplete }: ConfettiBurstProps) {
           tilt: Math.random() * Math.PI * 2,
           tiltSpeed: 0.08 + Math.random() * 0.14,
           shape: shapes[Math.floor(Math.random() * shapes.length)],
-          gravity: 0.18 + Math.random() * 0.12,
+          gravity: 0.14 + Math.random() * 0.1,
           drag: 0.985 + Math.random() * 0.008,
         });
       }
     };
 
-    // Dual side cannons + top shower
+    const spawnTopShower = (count: number) => {
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x: Math.random() * width,
+          y: -12 - Math.random() * 20,
+          vx: (Math.random() - 0.5) * 2.2,
+          vy: 1.5 + Math.random() * 3.2,
+          size: 6 + Math.random() * 6,
+          aspect: 0.45 + Math.random() * 0.55,
+          color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+          rotation: Math.random() * Math.PI * 2,
+          rotationSpeed: (Math.random() - 0.5) * 0.22,
+          tilt: Math.random() * Math.PI * 2,
+          tiltSpeed: 0.07 + Math.random() * 0.13,
+          shape: shapes[Math.floor(Math.random() * shapes.length)],
+          gravity: 0.08 + Math.random() * 0.07,
+          drag: 0.99 + Math.random() * 0.006,
+        });
+      }
+    };
+
+    // Opening dual side cannons + top shower
     spawnCannon(width * 0.08, height * 0.35, -Math.PI * 0.28, 42);
     spawnCannon(width * 0.92, height * 0.35, -Math.PI * 0.72, 42);
-    spawnCannon(width * 0.5, -10, Math.PI * 0.5, 36);
+    spawnTopShower(32);
 
     const startTime = performance.now();
+    let nextEncoreIdx = 0;
+    let lastTrickleTime = startTime;
     let rafId = 0;
 
     const frame = (now: number) => {
       const elapsed = now - startTime;
-      const fadeProgress = elapsed > DURATION_MS * 0.7
-        ? Math.max(0, 1 - (elapsed - DURATION_MS * 0.7) / (DURATION_MS * 0.3))
-        : 1;
+
+      // Fire encore side cannons to keep the 10-second celebration lively
+      while (
+        nextEncoreIdx < ENCORE_BURST_TIMES_MS.length &&
+        elapsed >= ENCORE_BURST_TIMES_MS[nextEncoreIdx]
+      ) {
+        spawnCannon(width * 0.08, height * 0.38, -Math.PI * 0.26, 28);
+        spawnCannon(width * 0.92, height * 0.38, -Math.PI * 0.74, 28);
+        nextEncoreIdx++;
+      }
+
+      // Gentle ongoing top snowfall until fade-out begins
+      if (elapsed < TRICKLE_END_MS && now - lastTrickleTime >= TRICKLE_INTERVAL_MS) {
+        lastTrickleTime = now;
+        if (particles.length < 180) {
+          spawnTopShower(4);
+        }
+      }
+
+      const fadeProgress =
+        elapsed > DURATION_MS * 0.8
+          ? Math.max(0, 1 - (elapsed - DURATION_MS * 0.8) / (DURATION_MS * 0.2))
+          : 1;
 
       ctx!.clearRect(0, 0, width, height);
 
-      let visibleCount = 0;
+      const remaining: Particle[] = [];
       for (const p of particles) {
         p.vx *= p.drag;
         p.vy = p.vy * p.drag + p.gravity;
@@ -135,7 +181,7 @@ export function ConfettiBurst({ burstKey, onComplete }: ConfettiBurstProps) {
         p.tilt += p.tiltSpeed;
 
         if (p.y > height + 40) continue;
-        visibleCount++;
+        remaining.push(p);
 
         const scaleY = Math.max(0.2, Math.abs(Math.cos(p.tilt)));
         ctx!.save();
@@ -160,8 +206,9 @@ export function ConfettiBurst({ burstKey, onComplete }: ConfettiBurstProps) {
         }
         ctx!.restore();
       }
+      particles = remaining;
 
-      if (elapsed < DURATION_MS && visibleCount > 0) {
+      if (elapsed < DURATION_MS) {
         rafId = window.requestAnimationFrame(frame);
       } else {
         ctx!.clearRect(0, 0, width, height);
@@ -184,7 +231,7 @@ export function ConfettiBurst({ burstKey, onComplete }: ConfettiBurstProps) {
       ref={canvasRef}
       data-testid="confetti-canvas"
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-50 h-full w-full"
+      className="pointer-events-none fixed inset-0 z-[60] h-full w-full"
     />
   );
 }

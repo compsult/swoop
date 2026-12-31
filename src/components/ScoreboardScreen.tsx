@@ -69,12 +69,8 @@ export function ScoreboardScreen({
   const [activePlayerId, setActivePlayerId] = useState<string | null>(null);
   const justClosedPlayerIdRef = useRef<string | null>(null);
   const [confettiBurstKey, setConfettiBurstKey] = useState(0);
-  const [showNewGamePrompt, setShowNewGamePrompt] = useState(false);
+  const [showWinnerDialog, setShowWinnerDialog] = useState(false);
   const applauseRef = useRef<ApplausePlayback | null>(null);
-  const applauseTimerRef = useRef<number | null>(null);
-  const celebrationPromptPendingRef = useRef(false);
-  const confettiDoneRef = useRef(true);
-  const applauseDoneRef = useRef(true);
   const [showMenu, setShowMenu] = useState(false);
   const [editingCell, setEditingCell] = useState<{
     roundId: string;
@@ -99,53 +95,17 @@ export function ScoreboardScreen({
   const [customGoalError, setCustomGoalError] = useState<string | null>(null);
   const [confirmRemovePlayerId, setConfirmRemovePlayerId] = useState<string | null>(null);
 
-  const maybeShowNewGamePrompt = useCallback(() => {
-    if (
-      celebrationPromptPendingRef.current &&
-      confettiDoneRef.current &&
-      applauseDoneRef.current
-    ) {
-      celebrationPromptPendingRef.current = false;
-      setShowNewGamePrompt(true);
-    }
+  const triggerCelebration = useCallback(() => {
+    applauseRef.current?.stop();
+    setConfettiBurstKey((k) => k + 1);
+    applauseRef.current = playApplauseSound(DEFAULT_APPLAUSE_DURATION_SEC);
   }, []);
-
-  const triggerCelebration = useCallback(
-    (options?: { promptNewGameAfter?: boolean }) => {
-      applauseRef.current?.stop();
-      if (applauseTimerRef.current !== null) {
-        window.clearTimeout(applauseTimerRef.current);
-        applauseTimerRef.current = null;
-      }
-
-      celebrationPromptPendingRef.current = Boolean(options?.promptNewGameAfter);
-      confettiDoneRef.current = false;
-      applauseDoneRef.current = false;
-
-      setConfettiBurstKey((k) => k + 1);
-      applauseRef.current = playApplauseSound(DEFAULT_APPLAUSE_DURATION_SEC);
-
-      applauseTimerRef.current = window.setTimeout(() => {
-        applauseTimerRef.current = null;
-        applauseDoneRef.current = true;
-        maybeShowNewGamePrompt();
-      }, DEFAULT_APPLAUSE_DURATION_SEC * 1000);
-    },
-    [maybeShowNewGamePrompt]
-  );
 
   const stopCelebration = useCallback(() => {
     applauseRef.current?.stop();
     applauseRef.current = null;
-    if (applauseTimerRef.current !== null) {
-      window.clearTimeout(applauseTimerRef.current);
-      applauseTimerRef.current = null;
-    }
-    celebrationPromptPendingRef.current = false;
-    confettiDoneRef.current = true;
-    applauseDoneRef.current = true;
     setConfettiBurstKey(0);
-    setShowNewGamePrompt(false);
+    setShowWinnerDialog(false);
   }, []);
 
   useEffect(() => {
@@ -158,21 +118,17 @@ export function ScoreboardScreen({
     return () => {
       applauseRef.current?.stop();
       applauseRef.current = null;
-      if (applauseTimerRef.current !== null) {
-        window.clearTimeout(applauseTimerRef.current);
-        applauseTimerRef.current = null;
-      }
     };
   }, []);
 
   useEffect(() => {
-    if (!showNewGamePrompt) return;
+    if (!showWinnerDialog) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowNewGamePrompt(false);
+      if (e.key === 'Escape') setShowWinnerDialog(false);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showNewGamePrompt]);
+  }, [showWinnerDialog]);
 
   useEffect(() => {
     if (!showMenu) return;
@@ -291,7 +247,8 @@ export function ScoreboardScreen({
     const prev = prevWinStateRef.current;
     const sameGame = prev.gameId === game.id;
     if (isGameWon && (!sameGame || !prev.won)) {
-      triggerCelebration({ promptNewGameAfter: true });
+      triggerCelebration();
+      setShowWinnerDialog(true);
     } else if (!isGameWon && prev.won) {
       stopCelebration();
     }
@@ -864,65 +821,101 @@ export function ScoreboardScreen({
       {/* Confetti Celebration Overlay */}
       <ConfettiBurst
         burstKey={confettiBurstKey}
-        onComplete={() => {
-          setConfettiBurstKey(0);
-          confettiDoneRef.current = true;
-          maybeShowNewGamePrompt();
-        }}
+        onComplete={() => setConfettiBurstKey(0)}
       />
 
-      {/* Post-Celebration "Start a new game" Dialog */}
-      {showNewGamePrompt && isGameWon && (
+      {/* Prominent Winner Celebration Dialog */}
+      {showWinnerDialog && isGameWon && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-3 backdrop-blur-xs sm:items-center"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
-          aria-labelledby="start-new-game-title"
-          onClick={() => setShowNewGamePrompt(false)}
+          aria-labelledby="winner-dialog-title"
+          onClick={() => setShowWinnerDialog(false)}
         >
           <div
-            className="animate-sheet-up w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800"
+            className="animate-sheet-up relative w-full max-w-sm overflow-hidden rounded-3xl border border-amber-300/90 bg-gradient-to-b from-amber-50 via-white to-white p-6 text-center shadow-2xl dark:border-amber-500/50 dark:from-amber-950/70 dark:via-slate-900 dark:to-slate-900"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-amber-950 shadow-xs">
-                <Trophy className="h-6 w-6" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h2
-                  id="start-new-game-title"
-                  className="text-lg font-extrabold text-slate-900 dark:text-white"
-                >
-                  Start a new game?
-                </h2>
-                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                  {winners.length > 1
-                    ? `${winners.map((w) => w.player.name).join(' & ')} tied for the win!`
-                    : `${winners[0]?.player.name ?? 'Winner'} won!`}{' '}
-                  Reset all scores to 0 with the same players?
-                </p>
-              </div>
+            <button
+              type="button"
+              onClick={() => setShowWinnerDialog(false)}
+              aria-label="Close winner dialog"
+              className="absolute top-3.5 right-3.5 rounded-xl p-1.5 text-slate-400 hover:bg-black/5 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-slate-200"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                primeCelebrationAudio();
+                triggerCelebration();
+              }}
+              title="Replay confetti & applause"
+              aria-label="Replay celebration"
+              className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-amber-300 via-amber-400 to-amber-500 text-amber-950 shadow-lg ring-4 ring-amber-200/80 transition hover:scale-105 active:scale-95 dark:ring-amber-500/30"
+            >
+              <Trophy className="h-9 w-9" />
+            </button>
+
+            <p className="mt-4 text-xs font-extrabold uppercase tracking-widest text-amber-700 dark:text-amber-300">
+              {targetHit && game.targetScore
+                ? `${game.targetScore}-Point Limit Reached`
+                : 'Game Complete'}
+            </p>
+
+            <h2
+              id="winner-dialog-title"
+              className="mt-1 text-3xl font-black tracking-tight text-slate-900 sm:text-4xl dark:text-white"
+            >
+              {winners.length > 1
+                ? `Tie! ${winners.map((w) => w.player.name).join(' & ')}`
+                : `${winners[0]?.player.name} Wins!`}
+            </h2>
+
+            <div className="mt-3 flex items-center justify-center gap-2">
+              {winners.map((w) => (
+                <PlayerAvatar
+                  key={w.player.id}
+                  name={w.player.name}
+                  color={w.player.color}
+                  size="sm"
+                />
+              ))}
+              <span className="tabular-nums rounded-full bg-emerald-100 px-3 py-1 text-sm font-extrabold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                {winners[0]?.total ?? 0} pts · {game.rounds.length}{' '}
+                {game.rounds.length === 1 ? 'round' : 'rounds'}
+              </span>
             </div>
 
-            <div className="mt-5 flex gap-2">
-              <button
-                type="button"
-                onClick={() => setShowNewGamePrompt(false)}
-                className="flex-1 rounded-xl border border-stone-300 bg-white py-2.5 text-sm font-bold text-slate-700 transition hover:bg-stone-100 active:scale-[0.99] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-              >
-                No
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowNewGamePrompt(false);
-                  onRematch();
-                }}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-emerald-700 active:scale-[0.99] dark:bg-emerald-600 dark:hover:bg-emerald-500"
-              >
-                <RotateCcw className="h-4 w-4" />
-                Yes
-              </button>
+            <div className="mt-6 border-t border-stone-200/90 pt-4 dark:border-slate-800">
+              <p className="text-base font-bold text-slate-900 dark:text-white">
+                Start a new game?
+              </p>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                Same players, all scores reset to 0
+              </p>
+              <div className="mt-3 flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowWinnerDialog(false)}
+                  className="flex-1 rounded-xl border border-stone-300 bg-white py-2.5 text-sm font-bold text-slate-700 transition hover:bg-stone-100 active:scale-[0.99] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                >
+                  No
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowWinnerDialog(false);
+                    onRematch();
+                  }}
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700 active:scale-[0.99] dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  Yes
+                </button>
+              </div>
             </div>
           </div>
         </div>

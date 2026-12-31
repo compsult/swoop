@@ -453,7 +453,7 @@ test('inline score entry switches smoothly between players, guards explicit 0, a
   await expect(saveBtn).toBeDisabled();
 });
 
-test('shows confetti celebration, then prompts to start a new game and resets scores on Yes', async ({
+test('shows prominent winner dialog alongside 10s confetti and resets scores on Start a new game Yes', async ({
   page,
 }) => {
   await page.clock.install();
@@ -471,18 +471,19 @@ test('shows confetti celebration, then prompts to start a new game and resets sc
 
   await page.getByRole('button', { name: 'Save Scores' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Alex wins!' })).toBeVisible();
+  // Prominent winner dialog and confetti appear together immediately
+  const dialog = page.getByRole('dialog', { name: 'Alex Wins!' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('Start a new game?');
+  await expect(dialog).toContainText('65 pts · 4 rounds');
   await expect(page.getByTestId('confetti-canvas')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Replay confetti and applause' })).toBeVisible();
   await assertNoHorizontalOverflow(page, 768);
 
-  // Dialog does not appear before confetti + 10s applause finish
+  // Confetti stays active at 5s and clears after 10s while dialog remains ready
   await page.clock.runFor(5000);
-  await expect(page.getByRole('dialog', { name: 'Start a new game?' })).toBeHidden();
-
-  // After confetti and 10s applause finish, "Start a new game?" dialog appears
+  await expect(page.getByTestId('confetti-canvas')).toBeVisible();
   await page.clock.runFor(6000);
-  const dialog = page.getByRole('dialog', { name: 'Start a new game?' });
+  await expect(page.getByTestId('confetti-canvas')).toBeHidden();
   await expect(dialog).toBeVisible();
 
   // Clicking Yes resets to the original players with all scores zeroed out
